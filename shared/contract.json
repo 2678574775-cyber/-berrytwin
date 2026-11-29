@@ -1,0 +1,319 @@
+{
+  "version": "2.0.0",
+  "project": "BerryTwin",
+  "display_name": "莓智控（BerryTwin）设施草莓数字孪生与预测性调控智能体",
+  "ports": {
+    "backend_http_ws_mcp": 8000,
+    "frontend_vite": 5173
+  },
+  "growth_stages": [
+    "缓苗期",
+    "现蕾开花期",
+    "果实膨大期",
+    "成熟采收期"
+  ],
+  "default_growth_stage": "现蕾开花期",
+  "sensors": {
+    "temperature": {
+      "label": "空气温度",
+      "unit": "°C",
+      "min": -10.0,
+      "max": 50.0,
+      "default": 21.5
+    },
+    "humidity": {
+      "label": "空气湿度",
+      "unit": "%RH",
+      "min": 10.0,
+      "max": 100.0,
+      "default": 62.0
+    },
+    "light_intensity": {
+      "label": "光照强度",
+      "unit": "Lux",
+      "min": 0,
+      "max": 60000,
+      "default": 18000
+    },
+    "co2": {
+      "label": "二氧化碳浓度",
+      "unit": "ppm",
+      "min": 200,
+      "max": 2500,
+      "default": 820
+    },
+    "soil_moisture": {
+      "label": "土壤湿度",
+      "unit": "%",
+      "min": 10.0,
+      "max": 100.0,
+      "default": 68.0
+    }
+  },
+  "devices": {
+    "grow_light": {
+      "label": "补光灯",
+      "allowed_states": ["ON", "OFF"],
+      "default_state": "OFF",
+      "risk_level": "low",
+      "requires_human_approval": false,
+      "gltf_parent": "grow_light",
+      "gltf_nodes": [
+        "grow_light_frame_1",
+        "grow_light_frame_2",
+        "grow_light_frame_3",
+        "grow_light_frame_4",
+        "grow_light_bulb_1",
+        "grow_light_bulb_2",
+        "grow_light_bulb_3",
+        "grow_light_bulb_4"
+      ],
+      "material_name": "Mat_GrowLight",
+      "animation": "toggle_emissive_purple"
+    },
+    "exhaust_fan": {
+      "label": "排风扇",
+      "allowed_states": ["ON", "OFF"],
+      "default_state": "OFF",
+      "risk_level": "low",
+      "requires_human_approval": false,
+      "gltf_parent": "exhaust_fan",
+      "gltf_nodes": [
+        "exhaust_fan_frame_1",
+        "exhaust_fan_frame_2",
+        "exhaust_fan_blades_1",
+        "exhaust_fan_blades_2"
+      ],
+      "rotating_nodes": ["exhaust_fan_blades_1", "exhaust_fan_blades_2"],
+      "spin_axis_three": "z",
+      "animation": "continuous_spin"
+    },
+    "roof_vent": {
+      "label": "顶窗",
+      "allowed_states": ["OPEN", "CLOSED"],
+      "default_state": "CLOSED",
+      "risk_level": "high",
+      "requires_human_approval": true,
+      "gltf_parent": "roof_vent",
+      "gltf_nodes": [
+        "roof_vent_left_1",
+        "roof_vent_left_2",
+        "roof_vent_right_1",
+        "roof_vent_right_2"
+      ],
+      "open_angles_three_z_deg": {
+        "roof_vent_left_1": 38.0,
+        "roof_vent_left_2": -38.0,
+        "roof_vent_right_1": -38.0,
+        "roof_vent_right_2": 38.0
+      },
+      "animation": "hinge_tilt"
+    },
+    "drip_pump": {
+      "label": "滴灌水泵",
+      "allowed_states": ["ON", "OFF"],
+      "default_state": "OFF",
+      "risk_level": "high",
+      "requires_human_approval": true,
+      "gltf_parent": "drip_pump",
+      "gltf_nodes": [
+        "drip_pump_body",
+        "drip_pump_led",
+        "drip_pipes"
+      ],
+      "material_name": "Mat_DripPump_LED",
+      "animation": "toggle_led_and_droplets"
+    },
+    "heater": {
+      "label": "暖风机",
+      "allowed_states": ["ON", "OFF"],
+      "default_state": "OFF",
+      "risk_level": "high",
+      "requires_human_approval": true,
+      "gltf_parent": "heater",
+      "gltf_nodes": [
+        "heater_body_1",
+        "heater_body_2",
+        "heater_coil_1",
+        "heater_coil_2"
+      ],
+      "material_name": "Mat_HeaterGlow",
+      "animation": "toggle_emissive_orange"
+    }
+  },
+  "diseases": [
+    {
+      "id": "powdery_mildew",
+      "name": "白粉病",
+      "test_image": "01_powdery_mildew.jpg"
+    },
+    {
+      "id": "gray_mold",
+      "name": "灰霉病",
+      "test_image": "02_gray_mold.jpg"
+    },
+    {
+      "id": "anthracnose",
+      "name": "炭疽病",
+      "test_image": "03_anthracnose.jpg"
+    },
+    {
+      "id": "spider_mite",
+      "name": "红蜘蛛（叶螨）",
+      "test_image": "04_spider_mite.jpg"
+    },
+    {
+      "id": "aphid",
+      "name": "蚜虫",
+      "test_image": "05_aphid.jpg"
+    },
+    {
+      "id": "leaf_spot",
+      "name": "蛇眼病（叶斑病）",
+      "test_image": "06_leaf_spot.jpg"
+    }
+  ],
+  "mcp_tools": {
+    "get_greenhouse_status": {
+      "description": "获取当前草莓大棚生育期、5项环境传感器实时数值、5项设备状态及待审批工单",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    "control_device": {
+      "description": "控制温室设备。低风险设备立即执行；高风险设备将被物理级安全护栏拦截并创建人工审批工单（禁止由AI绕过审批）。",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "enum": ["grow_light", "exhaust_fan", "roof_vent", "drip_pump", "heater"]
+          },
+          "action": {
+            "type": "string",
+            "enum": ["ON", "OFF", "OPEN", "CLOSED"]
+          },
+          "reason": {
+            "type": "string",
+            "description": "触发本次调控的农艺依据与原因说明"
+          }
+        },
+        "required": ["device_id", "action", "reason"]
+      }
+    },
+    "get_approval_status": {
+      "description": "查询指定人工审批工单的最新状态（PENDING / APPROVED / REJECTED）",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "approval_id": {
+            "type": "string"
+          }
+        },
+        "required": ["approval_id"]
+      }
+    },
+    "post_ai_advisory": {
+      "description": "向 3D 数字孪生监控大屏推送 AI 气象预警、病虫害诊治结论或农艺建议日志",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "简短标题，例如：寒潮预防建议 / 白粉病诊断"
+          },
+          "analysis": {
+            "type": "string",
+            "description": "具体分析依据、无公害用药或预防操作建议"
+          },
+          "level": {
+            "type": "string",
+            "enum": ["info", "alert"]
+          }
+        },
+        "required": ["title", "analysis"]
+      }
+    }
+  },
+  "weather_modes": ["sunny", "rainy", "snow", "heatwave", "night"],
+  "api_endpoints": {
+    "health": "GET /api/health",
+    "get_state": "GET /api/state",
+    "override_sensors": "POST /api/sensors/override",
+    "set_weather": "POST /api/weather",
+    "set_autopilot": "POST /api/autopilot",
+    "trigger_ai": "POST /api/ai/trigger",
+    "apply_scenario": "POST /api/scenarios/{preset_id}",
+    "list_approvals": "GET /api/approvals",
+    "decide_approval": "POST /api/approvals/{approval_id}/decision",
+    "ws_greenhouse": "WS /ws/greenhouse",
+    "mcp_endpoint": "HTTP /mcp",
+    "mcp_sse_endpoint": "SSE /sse"
+  },
+  "ws_events": [
+    "state_update",
+    "approval_required",
+    "approval_resolved",
+    "ai_log",
+    "alert"
+  ],
+  "demo_presets": {
+    "act1_cold_wave": {
+      "title": "第一幕：寒潮预测性预防",
+      "growth_stage": "现蕾开花期",
+      "sensors": {
+        "temperature": 19.5,
+        "humidity": 66.0,
+        "light_intensity": 14000,
+        "co2": 780,
+        "soil_moisture": 67.0
+      },
+      "devices": {
+        "grow_light": "OFF",
+        "exhaust_fan": "OFF",
+        "roof_vent": "OPEN",
+        "drip_pump": "OFF",
+        "heater": "OFF"
+      },
+      "mock_weather_forecast": "明晚冷空气过境，夜间室外最低气温将骤降至 3°C，伴随 4~5 级偏北风。"
+    },
+    "act2_low_light_and_freeze_guardrail": {
+      "title": "第二幕：阴雨补光闭环与低温开窗护栏拦截",
+      "growth_stage": "现蕾开花期",
+      "sensors": {
+        "temperature": 6.0,
+        "humidity": 78.0,
+        "light_intensity": 2800,
+        "co2": 650,
+        "soil_moisture": 71.0
+      },
+      "devices": {
+        "grow_light": "OFF",
+        "exhaust_fan": "OFF",
+        "roof_vent": "CLOSED",
+        "drip_pump": "OFF",
+        "heater": "OFF"
+      }
+    },
+    "act3_powdery_mildew": {
+      "title": "第三幕：高湿白粉病多轮交互诊病与通风降湿",
+      "growth_stage": "果实膨大期",
+      "sensors": {
+        "temperature": 22.0,
+        "humidity": 86.0,
+        "light_intensity": 12000,
+        "co2": 740,
+        "soil_moisture": 75.0
+      },
+      "devices": {
+        "grow_light": "OFF",
+        "exhaust_fan": "OFF",
+        "roof_vent": "CLOSED",
+        "drip_pump": "OFF",
+        "heater": "OFF"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=BerryTwin FastAPI WebSocket & MCP Sync Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/berrytwin/backend
+Environment="CONTRACT_PATH=/opt/berrytwin/shared/contract.json"
+ExecStart=/opt/berrytwin/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

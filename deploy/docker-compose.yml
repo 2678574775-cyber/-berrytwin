@@ -1,0 +1,19 @@
+services:
+  berrytwin-frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    container_name: berrytwin-frontend
+    restart: unless-stopped
+    network_mode: host
+    # Uses host networking so Nginx proxies cleanly to 127.0.0.1:8000 when P1 backend is added.
+
+  # 后续 P1 队友完成 backend/ 后，可直接取消下方注释一并容器化部署到华为云/阿里云：
+  # berrytwin-backend:
+  #   build:
+  #     context: ../backend
+  #   container_name: berrytwin-backend
+  #   restart: unless-stopped
+  #   network_mode: host
+  #   environment:
+  #     - WEATHER_MODE=mock
