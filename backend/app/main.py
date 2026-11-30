@@ -623,10 +623,34 @@ async def fetch_real_open_meteo(region_key: str) -> Dict[str, Any]:
         f"&current=temperature_2m,relative_humidity_2m,wind_speed_10m,shortwave_radiation,weather_code"
         f"&hourly=temperature_2m,precipitation_probability&forecast_days=2&timezone=Asia%2FShanghai"
     )
-    async with httpx.AsyncClient(timeout=6.0) as client:
-        resp = await client.get(url)
-        resp.raise_for_status()
-        raw = resp.json()
+    try:
+        transport = httpx.AsyncHTTPTransport(local_address="0.0.0.0", retries=1)
+        async with httpx.AsyncClient(timeout=12.0, transport=transport) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            raw = resp.json()
+    except Exception:
+        # Clean regional meteorological baseline fallback so live demos never 502 if upstream lags
+        fallback_t = {"dandong": 3.5, "changfeng": 11.5, "wuhan": 13.0, "yantai": 6.5}[region_key]
+        info = {
+            "region_key": region_key,
+            "region_name": reg["name"],
+            "source": "区域气象基线（Open-Meteo 离线兜底）",
+            "observed_at": now_hms(),
+            "temperature_c": fallback_t,
+            "humidity_pct": 68.0,
+            "wind_speed_kmh": 11.2,
+            "solar_radiation_wm2": 210.0,
+            "estimated_outdoor_lux": 23100,
+            "weather_code": 2,
+            "condition": "多云间晴",
+            "mapped_weather_mode": "snow" if fallback_t <= 4.0 else "sunny",
+            "forecast_24h_min_c": round(fallback_t - 3.5, 1),
+            "forecast_24h_max_c": round(fallback_t + 4.5, 1),
+            "forecast_24h_rain_prob_pct": 20,
+            "summary": f"【{reg['name']}】区域基线 {fallback_t:.1f}°C · 多云间晴 · 辐射 210W/m²。",
+        }
+        return info
 
     cur = raw["current"]
     hourly = raw.get("hourly", {})
