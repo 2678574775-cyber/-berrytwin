@@ -1,6 +1,7 @@
 import {
   AgronomyMetrics,
   ApprovalTicket,
+  ChatActionBadge,
   CONTRACT,
   DeviceId,
   DeviceStates,
@@ -861,6 +862,154 @@ class GreenhouseClient {
       backend_url: this.state.backend_url,
     };
     this.appendLog("系统复位", "info", "大棚传感器与 5 大设备已复位至标准稳态。");
+  }
+
+  public async getAgentArtsConfig(): Promise<{
+    connected: boolean;
+    webhook_url: string;
+    has_token: boolean;
+  } | null> {
+    if (this.state.mode !== "live") return null;
+    try {
+      const res = await fetch(`${this.apiBase()}/api/agentarts/config`);
+      if (!res.ok) return null;
+      return (await res.json()) as {
+        connected: boolean;
+        webhook_url: string;
+        has_token: boolean;
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  public async saveAgentArtsConfig(
+    webhookUrl: string,
+    apiToken: string
+  ): Promise<{ ok: boolean; connected: boolean; message: string }> {
+    if (this.state.mode !== "live") {
+      return { ok: false, connected: false, message: "请先连接后端服务再配置华为云 AgentArts。" };
+    }
+    try {
+      const res = await fetch(`${this.apiBase()}/api/agentarts/config`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ webhook_url: webhookUrl, api_token: apiToken }),
+      });
+      if (!res.ok) {
+        return { ok: false, connected: false, message: "保存 AgentArts 配置失败。" };
+      }
+      const data = (await res.json()) as { connected: boolean };
+      this.state = { ...this.state, agentarts_connected: data.connected };
+      this.notify();
+      return {
+        ok: true,
+        connected: data.connected,
+        message: data.connected
+          ? "已绑定华为云 AgentArts 对话/托管入口！"
+          : "已清空 AgentArts 绑定，切换回本地智能引擎。",
+      };
+    } catch {
+      return { ok: false, connected: false, message: "网络异常，保存失败。" };
+    }
+  }
+
+  public async sendChatMessage(
+    message: string,
+    sessionId = "mobile-h5"
+  ): Promise<{
+    reply: string;
+    provider: string;
+    provider_label: string;
+    actions: ChatActionBadge[];
+    time: string;
+  }> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, session_id: sessionId }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            reply: string;
+            provider: string;
+            provider_label: string;
+            actions?: ChatActionBadge[];
+            time?: string;
+            snapshot?: Partial<GreenhouseSnapshot>;
+          };
+          if (data.snapshot) {
+            const nextSensors = data.snapshot.sensors ?? this.state.sensors;
+            this.state = {
+              ...this.state,
+              ...data.snapshot,
+              sensors: nextSensors,
+              history: pushHistory(this.state.history, nextSensors),
+              mode: "live",
+            };
+            this.notify();
+          }
+          return {
+            reply: data.reply,
+            provider: data.provider || "local-copilot",
+            provider_label: data.provider_label || "本地农艺引擎",
+            actions: data.actions || [],
+            time: data.time || nowStr(),
+          };
+        }
+      } catch {
+        // fallback locally
+      }
+    }
+
+    // Offline / mock intelligent fallback
+    const text = message.trim();
+    const s = this.state.sensors;
+    const ag = this.state.agronomy;
+    const isOff = /关|停/.test(text);
+    const rules: Array<[DeviceId, RegExp]> = [
+      ["grow_light", /补光|灯光|灯/],
+      ["exhaust_fan", /排风|风扇|通风/],
+      ["roof_vent", /顶窗|天窗/],
+      ["heater", /暖风|加热|升温/],
+      ["drip_pump", /滴灌|水泵|浇水/],
+    ];
+    for (const [devId, re] of rules) {
+      if (re.test(text)) {
+        const spec = CONTRACT.devices[devId];
+        const act = devId === "roof_vent" ? (isOff ? "CLOSED" : "OPEN") : isOff ? "OFF" : "ON";
+        const res = await this.requestDeviceControl(devId, act, `手机端 AI 对话：${text}`, "ai");
+        const badge: ChatActionBadge = res.executed
+          ? { device_id: devId, device_label: spec.label, action: act, status: "EXECUTED" }
+          : {
+              device_id: devId,
+              device_label: spec.label,
+              action: act,
+              status: "NEED_HUMAN_APPROVAL",
+              approval_id: res.ticket?.approval_id,
+              risk_warning: res.ticket?.risk_warning,
+            };
+        return {
+          reply: res.executed
+            ? `✅ 已执行【${spec.label} → ${act}】。`
+            : `🛡️ 已拦截高风险操作【${spec.label} → ${act}】，生成工单 ${res.ticket?.approval_id || ""}，请前往「安全审批」页确认。`,
+          provider: "mock-copilot",
+          provider_label: "本地离线仿真",
+          actions: [badge],
+          time: nowStr(),
+        };
+      }
+    }
+
+    return {
+      reply: `🍓 当前【${this.state.growth_stage}】棚温 ${s.temperature.toFixed(1)}°C、湿度 ${s.humidity.toFixed(1)}%RH、VPD ${ag.vpd_kpa.toFixed(2)} kPa（${ag.vpd_status}）、露点余量 +${ag.dew_margin_c.toFixed(1)}°C。可试着问我：「当前结露风险如何？」或「打开补光灯 / 打开顶窗」。`,
+      provider: "mock-copilot",
+      provider_label: "本地离线仿真",
+      actions: [],
+      time: nowStr(),
+    };
   }
 
   public getSensorMeta(key: SensorKey) {

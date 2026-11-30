@@ -66,6 +66,28 @@ def run_all():
     assert client.post(f"/api/approvals/{aid}/decision", json={"approved": True, "operator_pin": "1234"}).status_code == 200
     assert client.get("/api/state").json()["devices"]["roof_vent"] == "OPEN"
 
+    # 6. Mobile AI Q&A Copilot & Guardrail integration via POST /api/chat
+    engine.reset()
+    cfg_res = client.get("/api/agentarts/config")
+    assert cfg_res.status_code == 200 and "connected" in cfg_res.json()
+
+    q_status = client.post("/api/chat", json={"message": "当前棚况和VPD怎么样？"})
+    assert q_status.status_code == 200
+    assert "VPD" in q_status.json()["reply"]
+
+    q_light = client.post("/api/chat", json={"message": "帮我打开补光灯"})
+    assert q_light.status_code == 200
+    light_data = q_light.json()
+    assert light_data["actions"][0]["status"] == "EXECUTED"
+    assert client.get("/api/state").json()["devices"]["grow_light"] == "ON"
+
+    q_vent = client.post("/api/chat", json={"message": "帮我打开顶窗"})
+    assert q_vent.status_code == 200
+    vent_data = q_vent.json()
+    assert vent_data["actions"][0]["status"] == "NEED_HUMAN_APPROVAL"
+    assert vent_data["actions"][0]["approval_id"].startswith("APR-")
+    assert client.get("/api/state").json()["devices"]["roof_vent"] == "CLOSED"
+
     print("ALL_V21_AGRONOMY_MCP_TESTS_PASSED", len(CONTRACT["devices"]))
 
 

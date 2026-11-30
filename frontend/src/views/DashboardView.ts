@@ -14,7 +14,7 @@ import {
 
 function buildSparklineSvg(values: number[], min: number, max: number, ok: boolean): string {
   const w = 268;
-  const h = 28;
+  const h = 26;
   const pts = values.length > 1 ? values : [min, max];
   const lo = Math.min(...pts, min);
   const hi = Math.max(...pts, max);
@@ -24,12 +24,12 @@ function buildSparklineSvg(values: number[], min: number, max: number, ok: boole
     const y = h - 3 - ((v - lo) / span) * (h - 6);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
-  const stroke = ok ? "#10b981" : "#f59e0b";
+  const stroke = ok ? "#34d399" : "#fbbf24";
   const area = `0,${h} ${coords.join(" ")} ${w},${h}`;
   return `
     <svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-      <polygon points="${area}" fill="${stroke}" fill-opacity="0.16" />
-      <polyline points="${coords.join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+      <polygon points="${area}" fill="${stroke}" fill-opacity="0.14" />
+      <polyline points="${coords.join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   `;
 }
@@ -40,6 +40,7 @@ export class DashboardView {
   private unsub: (() => void) | null = null;
   private presentationMode = false;
   private labelsVisible = true;
+  private popoverOpen = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -52,12 +53,12 @@ export class DashboardView {
         const badge = this.root.querySelector<HTMLElement>("#model-status");
         if (!badge) return;
         if (status === "loading") {
-          badge.textContent = "⏳ 正在加载 3D 文洛温室模型 (2.03 MB)...";
+          badge.textContent = "⏳ 正在加载 3D 山水温室全景 (2.38 MB)...";
           badge.className = "model-pill loading";
         } else if (status === "ready") {
-          badge.textContent = "✓ 3D 数字孪生就绪";
+          badge.textContent = "✓ 山水数字孪生全景就绪";
           badge.className = "model-pill ready";
-          window.setTimeout(() => badge.classList.add("fade"), 2000);
+          window.setTimeout(() => badge.classList.add("fade"), 2200);
         } else {
           badge.textContent = msg || "模型加载失败";
           badge.className = "model-pill error";
@@ -82,62 +83,86 @@ export class DashboardView {
       <div class="dashboard-layout" id="dash-root">
         <div id="three-host" class="three-canvas-host"></div>
 
-        <!-- Top Navigation Bar -->
+        <!-- Single-Row Floating ui-moments Top Island -->
         <header class="hud-topbar">
           <div class="brand-group">
-            <div class="brand-logo">🍓</div>
-            <div>
-              <div class="brand-title">莓智控 BerryTwin</div>
-              <div class="brand-sub">华为云 AgentArts · 设施草莓 3D 数字孪生中枢</div>
+            <div class="brand-mark">🍓</div>
+            <div class="brand-meta">
+              <div class="brand-title-row">
+                <span class="brand-title">莓智控</span>
+                <span class="brand-en">BerryTwin</span>
+              </div>
+              <div class="brand-sub-row">
+                <span id="conn-badge" class="status-pill mock">● 本地仿真</span>
+                <span class="stage-pill" id="stage-pill">现蕾开花期</span>
+              </div>
             </div>
           </div>
 
-          <div class="topbar-controls">
-            <label class="stage-picker">
-              <span>生育期</span>
-              <select id="stage-select">${stageOptions}</select>
-            </label>
-
-            <div class="preset-group">
-              <button class="btn-chip" data-preset="act1_cold_wave">Act 1 寒潮</button>
-              <button class="btn-chip" data-preset="act2_low_light_and_freeze_guardrail">Act 2 补光+护栏</button>
-              <button class="btn-chip" data-preset="act3_powdery_mildew">Act 3 白粉病</button>
-              <button class="btn-chip warn" data-preset="conflict_humid_cold" title="高湿 89% + 棚外寒潮 1.5°C 冲突考题">⚔️ 冲突考题</button>
-              <button class="btn-chip ghost" id="btn-reset">复位</button>
-            </div>
-
-            <div class="real-weather-picker" title="接入 Open-Meteo 真实产区实时气象">
-              <select id="region-select">
-                <option value="dandong">📍 辽宁丹东</option>
-                <option value="changfeng">📍 安徽长丰</option>
-                <option value="wuhan">📍 湖北武汉</option>
-                <option value="yantai">📍 山东烟台</option>
-              </select>
-              <button class="btn-chip" id="btn-sync-real">🌐 同步真实气象</button>
-            </div>
-
+          <div class="topbar-center">
             <div class="weather-group" title="上帝视角：切换外部气象并自动触发 AI 研判">
-              <button class="w-btn" data-weather="sunny" title="晴朗">☀️</button>
+              <button class="w-btn active" data-weather="sunny" title="晴朗微风">☀️</button>
               <button class="w-btn" data-weather="rainy" title="阴雨寡照">🌧️</button>
               <button class="w-btn" data-weather="snow" title="寒潮降雪">❄️</button>
               <button class="w-btn" data-weather="heatwave" title="突发高温">🔥</button>
-              <button class="w-btn" data-weather="night" title="夜间">🌙</button>
+              <button class="w-btn" data-weather="night" title="夜间巡检">🌙</button>
             </div>
 
-            <button class="btn-chip active-toggle" id="btn-autopilot">🤖 自动托管: 开</button>
-            <button class="btn-chip active-toggle" id="btn-labels-toggle">🏷️ 3D标牌</button>
-            <button class="btn-chip" id="btn-present">🎬 纯净演示</button>
-            <button class="btn-primary" id="btn-ai-inspect">⚡ 立即巡检</button>
-            <button class="btn-chip" id="btn-conn-modal">🔌 联调配置</button>
-            <a class="btn-mobile-link" href="/mobile" target="_blank" rel="noopener">📱 手机 H5</a>
-            <span id="conn-badge" class="status-pill mock">本地仿真</span>
+            <div class="popover-anchor">
+              <button class="ui-pill-btn" id="btn-scene-drawer" aria-expanded="false">
+                <span>🌍 场景与气象</span>
+                <span class="chevron">▾</span>
+              </button>
+              <div class="scene-popover hidden" id="scene-popover">
+                <div class="pop-section">
+                  <div class="pop-label">草莓生育期</div>
+                  <select id="stage-select" class="ui-select">${stageOptions}</select>
+                </div>
+                <div class="pop-section">
+                  <div class="pop-label">竞赛高光剧本 &amp; 冲突考题</div>
+                  <div class="pop-grid">
+                    <button class="ui-chip" data-preset="act1_cold_wave">❄️ Act 1 寒潮</button>
+                    <button class="ui-chip" data-preset="act2_low_light_and_freeze_guardrail">🛡️ Act 2 补光+护栏</button>
+                    <button class="ui-chip" data-preset="act3_powdery_mildew">🍃 Act 3 白粉病</button>
+                    <button class="ui-chip warn" data-preset="conflict_humid_cold">⚔️ 高湿寒潮冲突</button>
+                  </div>
+                </div>
+                <div class="pop-section">
+                  <div class="pop-label">真实产区气象（Open-Meteo）</div>
+                  <div class="pop-row">
+                    <select id="region-select" class="ui-select">
+                      <option value="dandong">📍 辽宁丹东</option>
+                      <option value="changfeng">📍 安徽长丰</option>
+                      <option value="wuhan">📍 湖北武汉</option>
+                      <option value="yantai">📍 山东烟台</option>
+                    </select>
+                    <button class="ui-chip primary" id="btn-sync-real">同步实况</button>
+                  </div>
+                </div>
+                <div class="pop-footer">
+                  <button class="ui-chip ghost full" id="btn-reset">↺ 复位温室至标准稳态</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <button class="autopilot-switch on" id="btn-autopilot" title="AI 自动托管开关">
+              <span class="sw-track"><span class="sw-thumb"></span></span>
+              <span class="sw-text" id="autopilot-text">AI 托管</span>
+            </button>
+            <button class="ui-pill-btn accent" id="btn-ai-inspect">⚡ 巡检</button>
+            <button class="ui-icon-btn active" id="btn-labels-toggle" title="切换 3D 浮标">🏷️</button>
+            <button class="ui-icon-btn" id="btn-present" title="纯净演示模式">🎬</button>
+            <button class="ui-icon-btn" id="btn-conn-modal" title="后端与 AgentArts 配置">⚙️</button>
+            <a class="ui-pill-btn link" href="/mobile" target="_blank" rel="noopener">📱 手机端</a>
           </div>
         </header>
 
         <!-- Compact strip shown only during Presentation Mode -->
         <div class="present-strip" id="present-strip">
           <span id="present-summary">现蕾开花期 · 21.5°C · 62%RH</span>
-          <button class="btn-chip" id="btn-exit-present">退出纯净模式 (ESC)</button>
+          <button class="ui-chip" id="btn-exit-present">退出纯净模式 (ESC)</button>
         </div>
 
         <!-- Pending Approval Alert Banner -->
@@ -148,10 +173,10 @@ export class DashboardView {
 
         <div id="model-status" class="model-pill loading">正在初始化 3D 场景...</div>
 
-        <!-- Left HUD: 5 Sensors + Sparklines + Agronomy & Energy Metrics -->
+        <!-- Left HUD: Agronomy KPIs + 5 Sensors + Sparklines -->
         <aside class="hud-panel left-panel">
           <div class="panel-header">
-            <span>📡 棚内感知与趋势曲线</span>
+            <span>📡 棚内感知与热力学</span>
             <span class="panel-tag" id="source-tag">仿真引擎</span>
           </div>
           <div class="agronomy-grid" id="agronomy-grid">
@@ -223,7 +248,7 @@ export class DashboardView {
           </div>
 
           <div class="device-section">
-            <div class="section-caption high">高风险 · 物理级工单拦截（须手机 H5 审批）</div>
+            <div class="section-caption high">高风险 · 物理级工单拦截（须手机审批）</div>
             <div class="device-grid">
               ${this.renderDeviceCard("roof_vent")}
               ${this.renderDeviceCard("drip_pump")}
@@ -238,33 +263,57 @@ export class DashboardView {
           <div class="log-feed" id="log-feed"></div>
         </aside>
 
-        <!-- Bottom Camera Preset Pill Bar -->
+        <!-- Bottom Camera Preset Pill Bar (Default: overview landscape) -->
         <div class="camera-bar">
-          <button class="cam-btn" data-cam="overview">🏞️ 山水全景</button>
-          <button class="cam-btn active" data-cam="iso">🏛️ 温室近景</button>
-          <button class="cam-btn" data-cam="interior">🍓 室内草莓槽</button>
+          <button class="cam-btn active" data-cam="overview">🏞️ 山水全景</button>
+          <button class="cam-btn" data-cam="iso">🏛️ 温室近景</button>
+          <button class="cam-btn" data-cam="interior">🍓 室内草莓</button>
           <button class="cam-btn" data-cam="roof">🪟 屋脊天窗</button>
-          <button class="cam-btn" data-cam="utility">💧 风机与水泵</button>
+          <button class="cam-btn" data-cam="utility">💧 风机水泵</button>
         </div>
 
-        <!-- P1-P2 Live Backend Config Modal -->
+        <!-- Backend + Huawei Cloud AgentArts Config Modal -->
         <div id="conn-modal" class="modal-backdrop hidden">
           <div class="modal-card">
             <div class="modal-head">
-              <h3>🔌 P1 后端与 MCP 联调配置</h3>
+              <h3>⚙️ 后端联机与华为云 AgentArts 配置</h3>
               <button class="modal-close" id="btn-close-modal">✕</button>
             </div>
-            <p class="modal-desc">
-              队友搭建好 <code>backend/</code>（FastAPI + MCP）后，在此输入后端地址即可切换为真实 WebSocket 联机；留空则使用默认本地代理 <code>http://localhost:8000</code>。
-            </p>
-            <label class="modal-field">
-              <span>后端服务地址（需开启 CORS）</span>
-              <input id="input-backend-url" type="text" placeholder="例如 http://192.168.1.25:8000 或留空用本地代理" />
-            </label>
-            <div id="modal-msg" class="modal-msg"></div>
-            <div class="modal-actions">
-              <button class="btn-chip" id="btn-to-mock">切回本地仿真</button>
-              <button class="btn-primary" id="btn-connect-live">测试并连接实时后端</button>
+
+            <div class="modal-section">
+              <div class="modal-sec-title">1. FastAPI 实时后端地址</div>
+              <p class="modal-desc">
+                默认同源代理 <code>/api</code>。若需指向队友本机后端，可填 <code>http://IP:8000</code>。
+              </p>
+              <label class="modal-field">
+                <input id="input-backend-url" type="text" placeholder="留空则使用同源代理 (/api)" />
+              </label>
+              <div id="modal-msg" class="modal-msg"></div>
+              <div class="modal-actions">
+                <button class="ui-chip" id="btn-to-mock">切回本地仿真</button>
+                <button class="ui-chip primary" id="btn-connect-live">测试并连接后端</button>
+              </div>
+            </div>
+
+            <div class="modal-divider"></div>
+
+            <div class="modal-section">
+              <div class="modal-sec-title">2. 华为云 AgentArts 对话 / Webhook 接入</div>
+              <p class="modal-desc">
+                配置后，手机端「💬 AI 问答」与温室托管将直接转发至华为云 AgentArts 工作流（留空则使用本地农艺引擎）。
+              </p>
+              <label class="modal-field">
+                <span>AgentArts API / Webhook URL</span>
+                <input id="input-agentarts-url" type="text" placeholder="https://agentarts.../v1/chat" />
+              </label>
+              <label class="modal-field">
+                <span>Bearer Token（可选）</span>
+                <input id="input-agentarts-token" type="password" placeholder="留空表示无须鉴权" />
+              </label>
+              <div id="agentarts-msg" class="modal-msg"></div>
+              <div class="modal-actions">
+                <button class="ui-chip primary" id="btn-save-agentarts">保存 AgentArts 桥接</button>
+              </div>
             </div>
           </div>
         </div>
@@ -294,21 +343,48 @@ export class DashboardView {
     `;
   }
 
+  private togglePopover(force?: boolean): void {
+    this.popoverOpen = force !== undefined ? force : !this.popoverOpen;
+    const pop = this.root.querySelector<HTMLElement>("#scene-popover");
+    const btn = this.root.querySelector<HTMLButtonElement>("#btn-scene-drawer");
+    pop?.classList.toggle("hidden", !this.popoverOpen);
+    btn?.classList.toggle("active", this.popoverOpen);
+    btn?.setAttribute("aria-expanded", String(this.popoverOpen));
+  }
+
   private togglePresentation(force?: boolean): void {
     this.presentationMode = force !== undefined ? force : !this.presentationMode;
     this.root
       .querySelector("#dash-root")
       ?.classList.toggle("is-presenting", this.presentationMode);
+    if (this.presentationMode) {
+      this.togglePopover(false);
+    }
   }
 
   private onKeyDown = (ev: KeyboardEvent): void => {
-    if (ev.key === "Escape" && this.presentationMode) {
-      this.togglePresentation(false);
+    if (ev.key === "Escape") {
+      if (this.popoverOpen) this.togglePopover(false);
+      if (this.presentationMode) this.togglePresentation(false);
+    }
+  };
+
+  private onDocClick = (ev: MouseEvent): void => {
+    if (!this.popoverOpen) return;
+    const anchor = this.root.querySelector(".popover-anchor");
+    if (anchor && !anchor.contains(ev.target as Node)) {
+      this.togglePopover(false);
     }
   };
 
   private bindEvents(): void {
     window.addEventListener("keydown", this.onKeyDown);
+    document.addEventListener("click", this.onDocClick);
+
+    this.root.querySelector("#btn-scene-drawer")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.togglePopover();
+    });
 
     const stageSel = this.root.querySelector<HTMLSelectElement>("#stage-select");
     stageSel?.addEventListener("change", () => {
@@ -319,6 +395,7 @@ export class DashboardView {
       btn.addEventListener("click", () => {
         const pid = btn.dataset.preset as PresetId;
         void greenhouseClient.applyPreset(pid);
+        this.togglePopover(false);
       });
     });
 
@@ -337,14 +414,15 @@ export class DashboardView {
       const btn = ev.currentTarget as HTMLButtonElement;
       const sel = this.root.querySelector<HTMLSelectElement>("#region-select");
       const region = (sel?.value || "dandong") as RealRegionKey;
-      btn.textContent = "⏳ 拉取中...";
+      btn.textContent = "⏳ 同步中";
       await greenhouseClient.syncRealWeather(region);
-      btn.textContent = "🌐 同步真实气象";
+      btn.textContent = "同步实况";
+      this.togglePopover(false);
     });
 
     this.root.querySelector("#btn-labels-toggle")?.addEventListener("click", (ev) => {
       this.labelsVisible = !this.labelsVisible;
-      (ev.currentTarget as HTMLButtonElement).classList.toggle("active-toggle", this.labelsVisible);
+      (ev.currentTarget as HTMLButtonElement).classList.toggle("active", this.labelsVisible);
       this.sceneEngine?.setLabelsVisible(this.labelsVisible);
       this.sceneEngine?.updateTelemetryOverlay(greenhouseClient.getSnapshot());
     });
@@ -358,27 +436,45 @@ export class DashboardView {
 
     this.root.querySelector("#btn-reset")?.addEventListener("click", () => {
       void greenhouseClient.resetState();
+      this.togglePopover(false);
     });
 
     this.root.querySelector("#btn-ai-inspect")?.addEventListener("click", () => {
       void greenhouseClient.runAiInspection();
     });
 
-    // Backend Connection Modal
+    // Backend + AgentArts Connection Modal
     const modal = this.root.querySelector<HTMLElement>("#conn-modal");
     const urlInput = this.root.querySelector<HTMLInputElement>("#input-backend-url");
+    const aaUrlInput = this.root.querySelector<HTMLInputElement>("#input-agentarts-url");
+    const aaTokenInput = this.root.querySelector<HTMLInputElement>("#input-agentarts-token");
     const modalMsg = this.root.querySelector<HTMLElement>("#modal-msg");
-    this.root.querySelector("#btn-conn-modal")?.addEventListener("click", () => {
+    const aaMsg = this.root.querySelector<HTMLElement>("#agentarts-msg");
+
+    this.root.querySelector("#btn-conn-modal")?.addEventListener("click", async () => {
       if (urlInput) urlInput.value = greenhouseClient.getSnapshot().backend_url;
       if (modalMsg) modalMsg.textContent = "";
+      if (aaMsg) aaMsg.textContent = "";
       modal?.classList.remove("hidden");
+      const cfg = await greenhouseClient.getAgentArtsConfig();
+      if (cfg && aaUrlInput) {
+        aaUrlInput.value = cfg.webhook_url || "";
+        if (aaTokenInput) aaTokenInput.value = "";
+        if (aaMsg && cfg.connected) {
+          aaMsg.textContent = "当前状态：已绑定华为云 AgentArts。";
+          aaMsg.className = "modal-msg ok";
+        }
+      }
     });
     this.root.querySelector("#btn-close-modal")?.addEventListener("click", () => {
       modal?.classList.add("hidden");
     });
     this.root.querySelector("#btn-to-mock")?.addEventListener("click", () => {
       greenhouseClient.disconnectToMock();
-      if (modalMsg) modalMsg.textContent = "已切换为本地 1Hz 独立仿真模式。";
+      if (modalMsg) {
+        modalMsg.textContent = "已切换为本地 1Hz 独立仿真模式。";
+        modalMsg.className = "modal-msg";
+      }
     });
     this.root.querySelector("#btn-connect-live")?.addEventListener("click", async () => {
       if (modalMsg) modalMsg.textContent = "正在探测 /api/health ...";
@@ -386,6 +482,17 @@ export class DashboardView {
       if (modalMsg) {
         modalMsg.textContent = res.message;
         modalMsg.className = `modal-msg ${res.ok ? "ok" : "err"}`;
+      }
+    });
+    this.root.querySelector("#btn-save-agentarts")?.addEventListener("click", async () => {
+      if (aaMsg) aaMsg.textContent = "正在保存配置...";
+      const res = await greenhouseClient.saveAgentArtsConfig(
+        aaUrlInput?.value || "",
+        aaTokenInput?.value || ""
+      );
+      if (aaMsg) {
+        aaMsg.textContent = res.message;
+        aaMsg.className = `modal-msg ${res.ok ? "ok" : "err"}`;
       }
     });
 
@@ -427,6 +534,10 @@ export class DashboardView {
     if (stageSel && stageSel.value !== snap.growth_stage) {
       stageSel.value = snap.growth_stage;
     }
+    const stagePill = this.root.querySelector<HTMLElement>("#stage-pill");
+    if (stagePill) {
+      stagePill.textContent = snap.growth_stage;
+    }
 
     const presentSummary = this.root.querySelector<HTMLElement>("#present-summary");
     if (presentSummary) {
@@ -439,13 +550,15 @@ export class DashboardView {
 
     const autoBtn = this.root.querySelector<HTMLButtonElement>("#btn-autopilot");
     if (autoBtn) {
-      autoBtn.textContent = snap.ai_autopilot ? "🤖 自动托管: 开" : "🤖 自动托管: 关";
-      autoBtn.classList.toggle("active-toggle", snap.ai_autopilot);
+      autoBtn.classList.toggle("on", snap.ai_autopilot);
     }
 
     const srcTag = this.root.querySelector<HTMLElement>("#source-tag");
     if (srcTag) {
-      srcTag.textContent = snap.telemetry_source === "hardware" ? `🔌 真机:${snap.hardware_source_id || "ESP32"}` : "仿真+热力学";
+      srcTag.textContent =
+        snap.telemetry_source === "hardware"
+          ? `🔌 真机:${snap.hardware_source_id || "ESP32"}`
+          : "热力学引擎";
       srcTag.className = snap.telemetry_source === "hardware" ? "panel-tag ok" : "panel-tag";
     }
 
@@ -488,7 +601,7 @@ export class DashboardView {
 
     const conn = this.root.querySelector<HTMLElement>("#conn-badge");
     if (conn) {
-      conn.textContent = snap.mode === "live" ? "● 后端实时联机" : "● 本地仿真引擎";
+      conn.textContent = snap.mode === "live" ? "● 实时联机" : "● 本地仿真";
       conn.className = `status-pill ${snap.mode}`;
     }
 
@@ -567,6 +680,7 @@ export class DashboardView {
 
   public destroy(): void {
     window.removeEventListener("keydown", this.onKeyDown);
+    document.removeEventListener("click", this.onDocClick);
     this.unsub?.();
     this.sceneEngine?.dispose();
   }

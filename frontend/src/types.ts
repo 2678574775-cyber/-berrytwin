@@ -73,6 +73,24 @@ export interface RealWeatherInfo {
   summary: string;
 }
 
+export interface ChatActionBadge {
+  device_id: DeviceId;
+  device_label: string;
+  action: string;
+  status: "EXECUTED" | "NEED_HUMAN_APPROVAL";
+  approval_id?: string;
+  risk_warning?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  time: string;
+  provider_label?: string;
+  actions?: ChatActionBadge[];
+}
+
 export interface GreenhouseSnapshot {
   growth_stage: GrowthStage;
   sensors: SensorData;
@@ -89,6 +107,7 @@ export interface GreenhouseSnapshot {
   telemetry_source: "simulation" | "hardware";
   hardware_source_id?: string | null;
   ai_autopilot: boolean;
+  agentarts_connected?: boolean;
   outdoor_temp: number;
   active_preset: PresetId | null;
   mock_weather_forecast?: string;

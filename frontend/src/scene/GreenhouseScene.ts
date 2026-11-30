@@ -7,15 +7,88 @@ import { CONTRACT, DeviceStates, GreenhouseSnapshot, WeatherMode } from "../type
 
 export type CameraPreset = "overview" | "iso" | "interior" | "roof" | "utility";
 
+const MODEL_URL = "/models/berrytwin_greenhouse.glb?v=20261130-v2";
+
 const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  overview: { pos: [24.0, 15.0, 25.0], target: [-1.5, 1.5, -2.0] },
+  overview: { pos: [22.0, 12.8, 22.5], target: [-0.8, 1.3, -1.5] },
   iso: { pos: [11.2, 6.4, 12.2], target: [0, 1.5, 0] },
   interior: { pos: [0.0, 1.72, 5.1], target: [0, 1.25, -2.5] },
   roof: { pos: [-9.8, 7.6, -10.2], target: [0, 2.4, 0] },
   utility: { pos: [-6.4, 3.6, -8.8], target: [-1.6, 1.3, -4.8] },
+};
+
+const ATMOSPHERE_PALETTES: Record<
+  WeatherMode,
+  {
+    zenith: number;
+    horizon: number;
+    ground: number;
+    fog: number;
+    fogDensity: number;
+    sun: number;
+    hemiSky: number;
+    hemiGround: number;
+    exposure: number;
+  }
+> = {
+  sunny: {
+    zenith: 0x1b4f9c,
+    horizon: 0xa2cde8,
+    ground: 0x3a5240,
+    fog: 0x93bdd9,
+    fogDensity: 0.004,
+    sun: 0xfff7e6,
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x364f39,
+    exposure: 1.12,
+  },
+  heatwave: {
+    zenith: 0x2563a8,
+    horizon: 0xf2c99e,
+    ground: 0x4c4230,
+    fog: 0xd8b896,
+    fogDensity: 0.0046,
+    sun: 0xffd08a,
+    hemiSky: 0xffedd5,
+    hemiGround: 0x4a3f2f,
+    exposure: 1.18,
+  },
+  rainy: {
+    zenith: 0x26374b,
+    horizon: 0x627890,
+    ground: 0x243038,
+    fog: 0x52677d,
+    fogDensity: 0.0068,
+    sun: 0xcbd5e1,
+    hemiSky: 0x94a3b8,
+    hemiGround: 0x273633,
+    exposure: 0.98,
+  },
+  snow: {
+    zenith: 0x1b2f4d,
+    horizon: 0x7b9cbb,
+    ground: 0x2b3e50,
+    fog: 0x6988a8,
+    fogDensity: 0.006,
+    sun: 0xdbeafe,
+    hemiSky: 0xbfdbfe,
+    hemiGround: 0x334155,
+    exposure: 1.04,
+  },
+  night: {
+    zenith: 0x050a14,
+    horizon: 0x12233d,
+    ground: 0x080f18,
+    fog: 0x0b1628,
+    fogDensity: 0.0052,
+    sun: 0x7c97b8,
+    hemiSky: 0x334e70,
+    hemiGround: 0x0f172a,
+    exposure: 0.95,
+  },
 };
 
 function createSignCanvasTexture(): THREE.CanvasTexture {
@@ -107,6 +180,11 @@ export class GreenhouseScene {
   private hemiLight: THREE.HemisphereLight;
   private weatherMode: WeatherMode = "sunny";
   private labelsVisible = true;
+  private skyUniforms: {
+    uZenithColor: { value: THREE.Color };
+    uHorizonColor: { value: THREE.Color };
+    uGroundColor: { value: THREE.Color };
+  } | null = null;
 
   // Contract-bound 3D objects & materials
   private growLightMat: THREE.MeshStandardMaterial | null = null;
@@ -156,19 +234,22 @@ export class GreenhouseScene {
     this.onLoadStatus = onLoadStatus;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0c141f);
-    this.scene.fog = new THREE.FogExp2(0x0c141f, 0.0045);
+    this.scene.background = new THREE.Color(ATMOSPHERE_PALETTES.sunny.fog);
+    this.scene.fog = new THREE.FogExp2(
+      ATMOSPHERE_PALETTES.sunny.fog,
+      ATMOSPHERE_PALETTES.sunny.fogDensity
+    );
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 260);
-    this.camera.position.set(...CAMERA_PRESETS.iso.pos);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 320);
+    this.camera.position.set(...CAMERA_PRESETS.overview.pos);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(w, h);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = ATMOSPHERE_PALETTES.sunny.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -186,19 +267,23 @@ export class GreenhouseScene {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    this.hemiLight = new THREE.HemisphereLight(0xd9eeff, 0x203025, 0.95);
+    this.hemiLight = new THREE.HemisphereLight(
+      ATMOSPHERE_PALETTES.sunny.hemiSky,
+      ATMOSPHERE_PALETTES.sunny.hemiGround,
+      0.95
+    );
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff6e5, 2.2);
-    this.sunLight.position.set(14, 22, 12);
+    this.sunLight = new THREE.DirectionalLight(ATMOSPHERE_PALETTES.sunny.sun, 2.2);
+    this.sunLight.position.set(16, 26, 14);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 55;
-    this.sunLight.shadow.camera.left = -12;
-    this.sunLight.shadow.camera.right = 12;
-    this.sunLight.shadow.camera.top = 12;
-    this.sunLight.shadow.camera.bottom = -12;
+    this.sunLight.shadow.camera.far = 80;
+    this.sunLight.shadow.camera.left = -22;
+    this.sunLight.shadow.camera.right = 22;
+    this.sunLight.shadow.camera.top = 22;
+    this.sunLight.shadow.camera.bottom = -22;
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
 
@@ -207,18 +292,76 @@ export class GreenhouseScene {
     this.controls.dampingFactor = 0.07;
     this.controls.maxPolarAngle = Math.PI * 0.485;
     this.controls.minDistance = 2.5;
-    this.controls.maxDistance = 58;
-    this.controls.target.set(...CAMERA_PRESETS.iso.target);
+    this.controls.maxDistance = 62;
+    this.controls.target.set(...CAMERA_PRESETS.overview.target);
     this.controls.addEventListener("start", () => {
       this.camTransition.active = false;
     });
 
+    this.createSkyDome();
+    this.applyWeatherAtmosphere("sunny");
     this.createAuxiliaryEffects();
     this.createWeatherSystems();
     this.createFloatingLabels();
     this.loadModel();
     window.addEventListener("resize", this.handleResize);
     this.animate();
+  }
+
+  private createSkyDome(): void {
+    const pal = ATMOSPHERE_PALETTES.sunny;
+    this.skyUniforms = {
+      uZenithColor: { value: new THREE.Color(pal.zenith) },
+      uHorizonColor: { value: new THREE.Color(pal.horizon) },
+      uGroundColor: { value: new THREE.Color(pal.ground) },
+    };
+    const skyGeo = new THREE.SphereGeometry(125, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+        varying vec3 vWorldPosition;
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPos.xyz;
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenithColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uGroundColor;
+        varying vec3 vWorldPosition;
+        void main() {
+          float h = normalize(vWorldPosition).y;
+          vec3 sky = mix(uHorizonColor, uZenithColor, pow(clamp(h, 0.0, 1.0), 0.55));
+          vec3 below = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.25, h));
+          vec3 col = h >= 0.0 ? sky : below;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    skyMesh.name = "procedural_sky_dome";
+    skyMesh.renderOrder = -10;
+    this.scene.add(skyMesh);
+  }
+
+  private applyWeatherAtmosphere(mode: WeatherMode): void {
+    const pal = ATMOSPHERE_PALETTES[mode] ?? ATMOSPHERE_PALETTES.sunny;
+    this.scene.background = new THREE.Color(pal.fog);
+    this.scene.fog = new THREE.FogExp2(pal.fog, pal.fogDensity);
+    this.sunLight.color.setHex(pal.sun);
+    this.hemiLight.color.setHex(pal.hemiSky);
+    this.hemiLight.groundColor.setHex(pal.hemiGround);
+    this.renderer.toneMappingExposure = pal.exposure;
+    if (this.skyUniforms) {
+      this.skyUniforms.uZenithColor.value.setHex(pal.zenith);
+      this.skyUniforms.uHorizonColor.value.setHex(pal.horizon);
+      this.skyUniforms.uGroundColor.value.setHex(pal.ground);
+    }
   }
 
   private createAuxiliaryEffects(): void {
@@ -408,39 +551,14 @@ export class GreenhouseScene {
       this.lampGlowMat.emissiveIntensity = mode === "night" ? 3.2 : isDarkOutdoor ? 1.8 : 0.35;
     }
 
-    if (mode === "sunny") {
-      this.scene.background = new THREE.Color(0x0c1522);
-      (this.scene.fog as THREE.FogExp2).color.setHex(0x0c1522);
-      this.sunLight.color.setHex(0xfff6e5);
-      this.hemiLight.color.setHex(0xd9eeff);
-    } else if (mode === "rainy") {
-      this.scene.background = new THREE.Color(0x080f18);
-      (this.scene.fog as THREE.FogExp2).color.setHex(0x080f18);
-      this.sunLight.color.setHex(0x94a3b8);
-      this.hemiLight.color.setHex(0x7c93ad);
-    } else if (mode === "snow") {
-      this.scene.background = new THREE.Color(0x071222);
-      (this.scene.fog as THREE.FogExp2).color.setHex(0x071222);
-      this.sunLight.color.setHex(0xbae6fd);
-      this.hemiLight.color.setHex(0x93c5fd);
-    } else if (mode === "heatwave") {
-      this.scene.background = new THREE.Color(0x1f140c);
-      (this.scene.fog as THREE.FogExp2).color.setHex(0x1f140c);
-      this.sunLight.color.setHex(0xffb454);
-      this.hemiLight.color.setHex(0xfed7aa);
-    } else {
-      this.scene.background = new THREE.Color(0x04080f);
-      (this.scene.fog as THREE.FogExp2).color.setHex(0x04080f);
-      this.sunLight.color.setHex(0x64748b);
-      this.hemiLight.color.setHex(0x334155);
-    }
+    this.applyWeatherAtmosphere(mode);
   }
 
   private loadModel(): void {
     this.onLoadStatus?.("loading");
     const loader = new GLTFLoader();
     loader.load(
-      "/models/berrytwin_greenhouse.glb",
+      MODEL_URL,
       (gltf) => {
         const root = gltf.scene;
         const signTex = createSignCanvasTexture();

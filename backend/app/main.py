@@ -804,6 +804,205 @@ class AgentArtsConfigReq(BaseModel):
     api_token: str = ""
 
 
+class ChatReq(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    session_id: str = Field(default="mobile-default")
+
+
+def _extract_agentarts_reply(data: Any) -> str:
+    if isinstance(data, str):
+        return data.strip()
+    if isinstance(data, dict):
+        for key in ("reply", "answer", "content", "output", "text", "message"):
+            val = data.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        nested = data.get("data")
+        if isinstance(nested, dict):
+            sub = _extract_agentarts_reply(nested)
+            if sub:
+                return sub
+        choices = data.get("choices")
+        if isinstance(choices, list) and choices:
+            msg = choices[0].get("message") if isinstance(choices[0], dict) else None
+            if isinstance(msg, dict) and isinstance(msg.get("content"), str):
+                return msg["content"].strip()
+    return ""
+
+
+async def run_local_copilot(message: str) -> Dict[str, Any]:
+    """Live-state-aware strawberry agronomy & MCP tool-calling copilot."""
+    text = message.strip()
+    s = engine.sensors
+    d = engine.devices
+    ag = engine.compute_agronomy()
+    stage = engine.growth_stage
+    ranges = STAGE_RANGES.get(stage, STAGE_RANGES["现蕾开花期"])
+    actions: List[Dict[str, Any]] = []
+
+    is_turn_off = any(k in text for k in ("关", "关闭", "关掉", "停", "停止", "断电"))
+    is_turn_on = any(k in text for k in ("开", "打开", "开启", "启动", "浇水", "补光", "升温", "加热", "通风", "散热"))
+
+    # Parse device control intents
+    device_rules = [
+        ("grow_light", ("补光灯", "补光", "植物灯", "开灯", "关灯")),
+        ("exhaust_fan", ("排风扇", "风扇", "排风", "换气")),
+        ("roof_vent", ("顶窗", "天窗", "屋脊窗")),
+        ("heater", ("暖风机", "暖风", "加热", "升温器")),
+        ("drip_pump", ("滴灌", "水泵", "浇水", "灌溉")),
+    ]
+
+    if is_turn_on or is_turn_off:
+        for dev_id, keywords in device_rules:
+            if any(kw in text for kw in keywords):
+                spec = CONTRACT["devices"][dev_id]
+                if dev_id == "roof_vent":
+                    target_action = "CLOSED" if (is_turn_off and "开" not in text) else "OPEN"
+                else:
+                    target_action = "OFF" if (is_turn_off and not any(w in text for w in ("打开", "开启", "启动"))) else "ON"
+
+                res = engine.control_device(
+                    device_id=dev_id,
+                    action=target_action,
+                    reason=f"手机端 AI 助手响应指令：{text[:60]}",
+                    source="MCP",
+                )
+                if res["status"] == "NEED_HUMAN_APPROVAL":
+                    await manager.broadcast("approval_required", {"ticket": res["ticket"]})
+                    actions.append({
+                        "device_id": dev_id,
+                        "device_label": spec["label"],
+                        "action": target_action,
+                        "status": "NEED_HUMAN_APPROVAL",
+                        "approval_id": res["approval_id"],
+                        "risk_warning": res["risk_warning"],
+                    })
+                else:
+                    actions.append({
+                        "device_id": dev_id,
+                        "device_label": spec["label"],
+                        "action": target_action,
+                        "status": "EXECUTED",
+                    })
+                if res.get("log"):
+                    await manager.broadcast("ai_log", {"log": res["log"]})
+
+    if actions:
+        await manager.broadcast("state_update", engine.snapshot())
+        lines = []
+        for act in actions:
+            if act["status"] == "EXECUTED":
+                lines.append(f"✅ 已执行【{act['device_label']} → {act['action']}】，3D 温室模型与设备状态已同步。")
+            else:
+                lines.append(
+                    f"🛡️ 触发物理安全护栏：【{act['device_label']} → {act['action']}】属于高风险操作，已拦截并生成审批工单 **{act['approval_id']}**。\n"
+                    f"风险提示：{act['risk_warning']}\n请在底部「🛡️ 安全审批」页签输入 PIN（默认 1234）确认后放行。"
+                )
+        return {"reply": "\n\n".join(lines), "actions": actions}
+
+    # Inspection / autopilot trigger intent
+    if any(k in text for k in ("巡检", "自动诊断", "帮我处理", "自动调控", "托管诊断")):
+        results = engine.evaluate_autopilot_actions(force=True)
+        for res in results:
+            dev_id = res.get("device_id") or (res.get("ticket") or {}).get("device_id", "")
+            spec = CONTRACT["devices"].get(dev_id, {})
+            if res["status"] == "NEED_HUMAN_APPROVAL":
+                await manager.broadcast("approval_required", {"ticket": res["ticket"]})
+                actions.append({
+                    "device_id": dev_id,
+                    "device_label": spec.get("label", dev_id),
+                    "action": res["ticket"]["action"],
+                    "status": "NEED_HUMAN_APPROVAL",
+                    "approval_id": res["approval_id"],
+                    "risk_warning": res["risk_warning"],
+                })
+            else:
+                actions.append({
+                    "device_id": dev_id,
+                    "device_label": spec.get("label", dev_id),
+                    "action": res["action"],
+                    "status": "EXECUTED",
+                })
+            if res.get("log"):
+                await manager.broadcast("ai_log", {"log": res["log"]})
+        if results:
+            await manager.broadcast("state_update", engine.snapshot())
+            summary_parts = [
+                f"{'✅ 已执行' if a['status']=='EXECUTED' else '🛡️ 待审批 ' + a.get('approval_id', '')}：{a['device_label']} → {a['action']}"
+                for a in actions
+            ]
+            return {
+                "reply": f"已完成全棚巡检（当前生育期：**{stage}**，VPD {ag['vpd_kpa']} kPa · {ag['vpd_status']}）：\n" + "\n".join(f"- {p}" for p in summary_parts),
+                "actions": actions,
+            }
+        return {
+            "reply": f"全棚巡检完成：当前【{stage}】棚内温湿度 {s['temperature']}°C / {s['humidity']}%RH、VPD {ag['vpd_kpa']} kPa（{ag['vpd_status']}）、露点余量 +{ag['dew_margin_c']}°C，暂无需干预的异常项。",
+            "actions": [],
+        }
+
+    # Disease inquiry
+    if any(k in text for k in ("白粉", "灰霉", "炭疽", "叶斑", "蛇眼", "病害", "生病", "叶子", "黄叶", "看图")):
+        return {
+            "reply": (
+                f"🩺 病害与结露风险研判（当前湿度 {s['humidity']}%RH · VPD {ag['vpd_kpa']} kPa · 露点余量 +{ag['dew_margin_c']}°C）：\n"
+                f"- 当棚内长期高于 80%RH 且露点余量 ≤ 1.8°C 时，极易诱发**草莓白粉病 / 灰霉病**。\n"
+                f"- 遵循农艺防误诊规范：请切换至底部「📷 看图诊病」上传病叶照片并完成 **2 步反问核实** 后再生成合规用药方案（如 10% 苯醚甲环唑 1500 倍液，采摘安全间隔期不少于 5 天）。\n"
+                f"- 物理抑病建议：可对我说「打开排风扇」先将湿度降至 60%RH 以下。"
+            ),
+            "actions": [],
+        }
+
+    # Condensation / VPD inquiry
+    if any(k in text.lower() for k in ("vpd", "露点", "结露", "湿", "蒸腾")):
+        t_lo, t_hi = ranges["temperature"]
+        h_lo, h_hi = ranges["humidity"]
+        advice = (
+            "建议立即开启排风扇降湿（注意若室外寒潮 ≤ 5°C 则严禁开顶窗）。"
+            if ag["condensation_risk"] != "安全" or s["humidity"] > h_hi
+            else "当前蒸腾驱动力良好，叶片无结露压迫。"
+        )
+        return {
+            "reply": (
+                f"💧 VPD 与结露分析（{stage}）：\n"
+                f"- 棚内温湿度：{s['temperature']}°C（适宜 {t_lo}~{t_hi}°C）/ {s['humidity']}%RH（适宜 {h_lo}~{h_hi}%RH）\n"
+                f"- 蒸腾压差 **VPD = {ag['vpd_kpa']} kPa（{ag['vpd_status']}）**\n"
+                f"- 露点温度 **{ag['dew_point_c']}°C**，结露安全余量 **+{ag['dew_margin_c']}°C（{ag['condensation_risk']}）**\n"
+                f"- 建议：{advice}"
+            ),
+            "actions": [],
+        }
+
+    # Weather / outdoor inquiry
+    if any(k in text for k in ("天气", "气象", "室外", "外温", "寒潮", "降雨", "预测")):
+        rw = engine.real_weather
+        rw_line = f"\n- 真实产区实况：{rw['summary']}" if rw else "\n- 当前未绑定产区实况，可在大屏「场景与气象」中同步丹东/长丰/武汉/烟台实时气象。"
+        return {
+            "reply": (
+                f"🌦️ 外部气象与防灾建议：\n"
+                f"- 当前气象模式：**{WEATHER_SPECS.get(engine.weather_mode, {}).get('label', engine.weather_mode)}**（棚外 {engine.outdoor_temp}°C）\n"
+                f"- 预报提示：{engine.weather_forecast}"
+                f"{rw_line}"
+            ),
+            "actions": [],
+        }
+
+    # General status & default comprehensive report
+    pending_cnt = sum(1 for a in engine.approvals if a["status"] == "PENDING")
+    pending_note = f"\n⚠️ 当前有 **{pending_cnt}** 条高风险操作等待手机端审批。" if pending_cnt > 0 else ""
+    return {
+        "reply": (
+            f"🍓 **01号文洛温室实况简报（{stage}）**：\n"
+            f"- 温湿度：{s['temperature']}°C · {s['humidity']}%RH｜VPD **{ag['vpd_kpa']} kPa**（{ag['vpd_status']}）· 露点余量 +{ag['dew_margin_c']}°C\n"
+            f"- 光照与碳肥：{int(s['light_intensity'])} Lux（DLI {ag['dli_mol']}/{ag['dli_target_mol']} mol）· CO₂ {int(s['co2'])} ppm\n"
+            f"- 土壤与能耗：基质含水 {s['soil_moisture']}%（EC {ag['ec_ms']} / pH {ag['ph']}）· 实时功耗 {ag['power_kw']} kW\n"
+            f"- 设备状态：补光灯 `{d['grow_light']}` · 排风扇 `{d['exhaust_fan']}` · 顶窗 `{d['roof_vent']}` · 滴灌 `{d['drip_pump']}` · 暖风 `{d['heater']}`"
+            f"{pending_note}\n\n"
+            f"您可以直接让我执行控制，例如：「打开补光灯」、「打开顶窗（触发护栏）」或「立即巡检」。"
+        ),
+        "actions": [],
+    }
+
+
 @app.get("/api/health")
 async def api_health():
     return {
@@ -931,6 +1130,15 @@ async def api_trigger_ai():
     return engine.snapshot()
 
 
+@app.get("/api/agentarts/config")
+async def api_get_agentarts_config():
+    return {
+        "connected": bool(engine.agentarts_webhook_url),
+        "webhook_url": engine.agentarts_webhook_url,
+        "has_token": bool(engine.agentarts_api_token),
+    }
+
+
 @app.post("/api/agentarts/config")
 async def api_config_agentarts(req: AgentArtsConfigReq):
     engine.agentarts_webhook_url = req.webhook_url.strip()
@@ -943,6 +1151,52 @@ async def api_config_agentarts(req: AgentArtsConfigReq):
     await manager.broadcast("ai_log", {"log": log})
     await manager.broadcast("state_update", engine.snapshot())
     return {"connected": bool(engine.agentarts_webhook_url)}
+
+
+@app.post("/api/chat")
+async def api_chat(req: ChatReq):
+    msg = req.message.strip()
+    if engine.agentarts_webhook_url:
+        headers = {"Content-Type": "application/json"}
+        if engine.agentarts_api_token:
+            headers["Authorization"] = f"Bearer {engine.agentarts_api_token}"
+        payload = {
+            "query": msg,
+            "session_id": req.session_id,
+            "context": engine.snapshot(),
+        }
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(engine.agentarts_webhook_url, json=payload, headers=headers)
+                resp.raise_for_status()
+                ctype = resp.headers.get("content-type", "")
+                reply_text = _extract_agentarts_reply(resp.json()) if "json" in ctype else resp.text.strip()
+                if reply_text:
+                    return {
+                        "reply": reply_text,
+                        "provider": "agentarts",
+                        "provider_label": "华为云 AgentArts",
+                        "actions": [],
+                        "time": now_hms(),
+                        "snapshot": engine.snapshot(),
+                    }
+        except Exception as exc:
+            err_log = engine.add_log(
+                "AgentArts 对话",
+                "alert",
+                f"AgentArts 对话接口调用异常（{exc}），已降级为本地农艺引擎。",
+            )
+            await manager.broadcast("ai_log", {"log": err_log})
+
+    local_res = await run_local_copilot(msg)
+    return {
+        "reply": local_res["reply"],
+        "provider": "local-copilot",
+        "provider_label": "本地农艺引擎（待接华为云 AgentArts）",
+        "actions": local_res["actions"],
+        "time": now_hms(),
+        "snapshot": engine.snapshot(),
+    }
 
 
 @app.post("/api/devices/control")
