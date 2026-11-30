@@ -1,4 +1,5 @@
 import {
+  AgronomyMetrics,
   ApprovalTicket,
   CONTRACT,
   DeviceId,
@@ -8,6 +9,7 @@ import {
   LogEntry,
   LogLevel,
   PresetId,
+  RealRegionKey,
   SensorData,
   SensorHistory,
   SensorKey,
@@ -78,13 +80,49 @@ function loadSavedBackendUrl(): string {
   }
 }
 
+function computeLocalAgronomy(sensors: SensorData, devices: DeviceStates): AgronomyMetrics {
+  const t = sensors.temperature;
+  const rh = clamp(sensors.humidity, 5, 100);
+  const es = 0.61078 * Math.exp((17.27 * t) / (t + 237.3));
+  const vpd = Number(Math.max(0, es * (1 - rh / 100)).toFixed(2));
+  const gamma = Math.log(rh / 100) + (17.27 * t) / (237.3 + t);
+  const dew = Number(((237.3 * gamma) / (17.27 - gamma)).toFixed(1));
+  const margin = Number((t - dew).toFixed(1));
+  const power = Number(
+    (
+      0.05 +
+      (devices.grow_light === "ON" ? 1.6 : 0) +
+      (devices.exhaust_fan === "ON" ? 1.1 : 0) +
+      (devices.drip_pump === "ON" ? 0.75 : 0) +
+      (devices.heater === "ON" ? 4.5 : 0) +
+      (devices.roof_vent === "OPEN" ? 0.02 : 0)
+    ).toFixed(2)
+  );
+  return {
+    vpd_kpa: vpd,
+    vpd_status: vpd < 0.45 ? "结露高危" : vpd <= 1.25 ? "理想区间" : "蒸腾偏干",
+    dew_point_c: dew,
+    dew_margin_c: margin,
+    condensation_risk: margin <= 1.8 ? "高危" : margin <= 3.5 ? "注意" : "安全",
+    dli_mol: 8.2,
+    dli_target_mol: 14.0,
+    dli_progress_pct: 58.6,
+    ec_ms: 1.48,
+    ph: 6.02,
+    power_kw: power,
+    daily_kwh: 2.4,
+    daily_cost_cny: 1.32,
+  };
+}
+
 function createInitialSnapshot(): GreenhouseSnapshot {
   const sensors = defaultSensors();
+  const devices = defaultDevices();
   return {
     growth_stage: CONTRACT.default_growth_stage as GrowthStage,
     sensors,
     history: createInitialHistory(sensors),
-    devices: defaultDevices(),
+    devices,
     approvals: [],
     logs: [
       {
@@ -99,6 +137,10 @@ function createInitialSnapshot(): GreenhouseSnapshot {
     backend_url: loadSavedBackendUrl(),
     weather_mode: "sunny",
     weather_forecast: "天气晴朗光照充足，日间室外温度约 19.5°C。",
+    real_weather: null,
+    agronomy: computeLocalAgronomy(sensors, devices),
+    telemetry_source: "simulation",
+    hardware_source_id: null,
     ai_autopilot: true,
     outdoor_temp: 19.5,
     active_preset: null,
@@ -150,6 +192,8 @@ class GreenhouseClient {
           ...parsed,
           history: parsed.history || createInitialHistory(parsed.sensors),
           weather_mode: parsed.weather_mode || "sunny",
+          agronomy: parsed.agronomy || computeLocalAgronomy(parsed.sensors, parsed.devices),
+          telemetry_source: parsed.telemetry_source || "simulation",
           ai_autopilot: parsed.ai_autopilot ?? true,
           backend_url: loadSavedBackendUrl(),
           mode: "mock",
@@ -394,6 +438,7 @@ class GreenhouseClient {
         ...this.state,
         sensors: s,
         history: pushHistory(this.state.history, s),
+        agronomy: computeLocalAgronomy(s, d),
       };
       this.persistAndBroadcast(false);
     }, 1000);
@@ -475,6 +520,25 @@ class GreenhouseClient {
     this.appendLog("上帝视角 · 天气", "info", `外部环境切换为【${names[weather]}】（棚外 ${outTempMap[weather]}°C）。`);
   }
 
+  public async syncRealWeather(region: RealRegionKey): Promise<{ ok: boolean; message?: string }> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/weather/real`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ region, sync_mode: true }),
+        });
+        if (res.ok) return { ok: true };
+        const err = await res.json().catch(() => ({}));
+        return { ok: false, message: err.detail || "气象同步失败" };
+      } catch {
+        return { ok: false, message: "后端通信失败" };
+      }
+    }
+    this.appendLog("提示", "info", "当前为离线仿真模式；连接后端 (:8000) 后可拉取 Open-Meteo 实时气象。");
+    return { ok: false, message: "请先连接实时后端" };
+  }
+
   public async setAutopilot(enabled: boolean): Promise<void> {
     if (this.state.mode === "live") {
       try {
@@ -526,6 +590,7 @@ class GreenhouseClient {
       ...this.state,
       sensors: nextSensors,
       history: pushHistory(this.state.history, nextSensors),
+      agronomy: computeLocalAgronomy(nextSensors, this.state.devices),
     };
     this.persistAndBroadcast(true);
   }
@@ -718,6 +783,7 @@ class GreenhouseClient {
       act1_cold_wave: "snow",
       act2_low_light_and_freeze_guardrail: "rainy",
       act3_powdery_mildew: "sunny",
+      conflict_humid_cold: "snow",
     };
 
     if (this.state.mode === "live") {
@@ -769,6 +835,12 @@ class GreenhouseClient {
         "第三幕 · 预设",
         "alert",
         "已进入果实膨大期高湿场景（86% RH），请在手机端 H5 上传白粉病叶图体验反问诊病闭环。"
+      );
+    } else if (presetId === "conflict_humid_cold") {
+      this.appendLog(
+        "复杂冲突 · 预设",
+        "alert",
+        "高湿 89% + 棚外 1.5°C 寒潮并发：严禁开顶窗排湿，考验智能体开启排风与暖风协同权衡！"
       );
     }
   }

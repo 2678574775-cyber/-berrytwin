@@ -1047,3 +1047,91 @@ body,
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ---------------- Real Weather Picker & Agronomy Grid ---------------- */
+.real-weather-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.72);
+  padding: 3px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.real-weather-picker select {
+  background: transparent;
+  color: var(--text);
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+
+.real-weather-picker option {
+  background: #0f172a;
+}
+
+.btn-chip.warn {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.panel-tag.ok {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.agronomy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.agro-card {
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.agro-k {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.agro-v {
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.agro-s {
+  font-size: 10px;
+  color: var(--cyan);
+}
+
+.agro-s.ok {
+  color: var(--emerald);
+}
+
+.agro-s.warn {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.real-weather-banner {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 11px;
+  line-height: 1.4;
+  color: #bae6fd;
+}
+
+.real-weather-banner.hidden {
+  display: none;
+}

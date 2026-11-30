@@ -5,12 +5,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { CONTRACT, DeviceStates, GreenhouseSnapshot, WeatherMode } from "../types";
 
-export type CameraPreset = "iso" | "interior" | "roof" | "utility";
+export type CameraPreset = "overview" | "iso" | "interior" | "roof" | "utility";
 
 const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
+  overview: { pos: [24.0, 15.0, 25.0], target: [-1.5, 1.5, -2.0] },
   iso: { pos: [11.2, 6.4, 12.2], target: [0, 1.5, 0] },
   interior: { pos: [0.0, 1.72, 5.1], target: [0, 1.25, -2.5] },
   roof: { pos: [-9.8, 7.6, -10.2], target: [0, 2.4, 0] },
@@ -51,6 +52,7 @@ function createSignCanvasTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
   tex.anisotropy = 4;
   return tex;
 }
@@ -87,6 +89,7 @@ function createCabinetCanvasTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
   return tex;
 }
 
@@ -109,6 +112,8 @@ export class GreenhouseScene {
   private growLightMat: THREE.MeshStandardMaterial | null = null;
   private heaterCoilMat: THREE.MeshStandardMaterial | null = null;
   private dripLedMat: THREE.MeshStandardMaterial | null = null;
+  private villageWindowMat: THREE.MeshStandardMaterial | null = null;
+  private lampGlowMat: THREE.MeshStandardMaterial | null = null;
   private fanBlades: THREE.Object3D[] = [];
   private roofVents: { obj: THREE.Object3D; targetRad: number }[] = [];
 
@@ -152,11 +157,11 @@ export class GreenhouseScene {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0c141f);
-    this.scene.fog = new THREE.FogExp2(0x0c141f, 0.011);
+    this.scene.fog = new THREE.FogExp2(0x0c141f, 0.0045);
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 150);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 260);
     this.camera.position.set(...CAMERA_PRESETS.iso.pos);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -202,7 +207,7 @@ export class GreenhouseScene {
     this.controls.dampingFactor = 0.07;
     this.controls.maxPolarAngle = Math.PI * 0.485;
     this.controls.minDistance = 2.5;
-    this.controls.maxDistance = 32;
+    this.controls.maxDistance = 58;
     this.controls.target.set(...CAMERA_PRESETS.iso.target);
     this.controls.addEventListener("start", () => {
       this.camTransition.active = false;
@@ -363,8 +368,8 @@ export class GreenhouseScene {
     if (!this.labelsVisible) return;
 
     this.hubLabelEl.innerHTML = `
-      <div class="b-title">📡 中央气象站</div>
-      <div class="b-val">${snap.sensors.temperature.toFixed(1)}°C · ${snap.sensors.humidity.toFixed(0)}%RH · ${Math.round(snap.sensors.co2)} ppm</div>
+      <div class="b-title">📡 中央气象站 (${snap.telemetry_source === "hardware" ? "真机" : "仿真"})</div>
+      <div class="b-val">${snap.sensors.temperature.toFixed(1)}°C · ${snap.sensors.humidity.toFixed(0)}%RH · VPD ${snap.agronomy.vpd_kpa.toFixed(2)}kPa (${snap.agronomy.vpd_status})</div>
     `;
 
     this.soilLabelEl.innerHTML = `
@@ -394,6 +399,14 @@ export class GreenhouseScene {
 
     if (this.rainLines) this.rainLines.visible = mode === "rainy";
     if (this.snowPoints) this.snowPoints.visible = mode === "snow";
+
+    const isDarkOutdoor = mode === "night" || mode === "snow" || mode === "rainy";
+    if (this.villageWindowMat) {
+      this.villageWindowMat.emissiveIntensity = mode === "night" ? 2.4 : isDarkOutdoor ? 1.5 : 0.15;
+    }
+    if (this.lampGlowMat) {
+      this.lampGlowMat.emissiveIntensity = mode === "night" ? 3.2 : isDarkOutdoor ? 1.8 : 0.35;
+    }
 
     if (mode === "sunny") {
       this.scene.background = new THREE.Color(0x0c1522);
@@ -462,6 +475,18 @@ export class GreenhouseScene {
               } else if (m.name === "Mat_Water_Tank") {
                 m.transparent = true;
                 m.opacity = 0.85;
+              } else if (m.name === "Mat_River_Water") {
+                m.transparent = true;
+                m.opacity = 0.76;
+                m.roughness = 0.08;
+              } else if (m.name === "Mat_Village_Window") {
+                this.villageWindowMat = m;
+                m.emissive = new THREE.Color(0xffb84d);
+                m.emissiveIntensity = 0.15;
+              } else if (m.name === "Mat_Lamp_Glow") {
+                this.lampGlowMat = m;
+                m.emissive = new THREE.Color(0xffd773);
+                m.emissiveIntensity = 0.35;
               } else if (m.name === "Mat_Sign_Screen") {
                 m.map = signTex;
                 m.emissiveMap = signTex;

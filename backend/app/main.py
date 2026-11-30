@@ -1,13 +1,14 @@
 """
-BerryTwin (莓智控) — Single-Port FastAPI State Machine, 1Hz Micro-Climate Sim,
-Ticket-Based Physical Safety Guardrail, God-Mode Weather & AI Auto-Pilot,
-WebSocket Broadcast & Huawei Cloud AgentArts Dual-Protocol MCP (/mcp + /sse).
+BerryTwin (莓智控) — Single-Port FastAPI State Machine, 1Hz Thermodynamic & Agronomy Sim,
+Live Open-Meteo Real Weather Sync, ESP32 Hardware Telemetry Ingestion,
+Ticket-Based Physical Safety Guardrail, WebSocket Broadcast & Dual-Protocol MCP (/mcp + /sse).
 """
 
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime
 import json
+import math
 import os
 from pathlib import Path
 import random
@@ -44,6 +45,14 @@ with open(CONTRACT_PATH, "r", encoding="utf-8") as f:
 OPERATOR_PIN = os.environ.get("OPERATOR_PIN", "1234")
 MCP_AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN", "").strip()
 HISTORY_LEN = 45
+TARIFF_CNY_PER_KWH = 0.55
+
+REAL_REGIONS: Dict[str, Dict[str, Any]] = {
+    "dandong": {"name": "辽宁丹东（九九草莓主产区）", "lat": 40.0005, "lon": 124.3544},
+    "changfeng": {"name": "安徽长丰（中国草莓之都）", "lat": 32.4787, "lon": 117.1647},
+    "wuhan": {"name": "湖北武汉（华中设施示范区）", "lat": 30.5200, "lon": 114.3500},
+    "yantai": {"name": "山东烟台（胶东暖棚产区）", "lat": 37.4638, "lon": 121.4479},
+}
 
 WEATHER_SPECS: Dict[str, Dict[str, Any]] = {
     "sunny": {
@@ -94,6 +103,54 @@ def clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+def compute_vpd_and_dew(temp_c: float, rh_pct: float) -> Dict[str, Any]:
+    """Magnus-Tetens thermodynamic calculation for VPD (kPa) and dew-point margin (°C)."""
+    rh = clamp(rh_pct, 5.0, 100.0)
+    es = 0.61078 * math.exp((17.27 * temp_c) / (temp_c + 237.3))
+    ea = es * (rh / 100.0)
+    vpd = round(max(0.0, es - ea), 2)
+
+    gamma = math.log(rh / 100.0) + (17.27 * temp_c) / (237.3 + temp_c)
+    dew_c = round((237.3 * gamma) / (17.27 - gamma), 1)
+    margin = round(temp_c - dew_c, 1)
+
+    if vpd < 0.45:
+        vpd_status = "结露高危"
+    elif vpd <= 1.25:
+        vpd_status = "理想区间"
+    else:
+        vpd_status = "蒸腾偏干"
+
+    if margin <= 1.8:
+        cond_risk = "高危"
+    elif margin <= 3.5:
+        cond_risk = "注意"
+    else:
+        cond_risk = "安全"
+
+    return {
+        "vpd_kpa": vpd,
+        "vpd_status": vpd_status,
+        "dew_point_c": dew_c,
+        "dew_margin_c": margin,
+        "condensation_risk": cond_risk,
+    }
+
+
+def wmo_code_to_desc(code: int, rad_wm2: float, temp_c: float) -> tuple[str, str]:
+    if code in (71, 73, 75, 77, 85, 86) or (temp_c <= 2.0 and code in (51, 53, 61, 63)):
+        return "降雪/严寒", "snow"
+    if code in (51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99):
+        return "降雨阴天", "rainy"
+    if rad_wm2 < 15.0:
+        return "夜间无日照", "night"
+    if temp_c >= 31.0:
+        return "晴热高温", "heatwave"
+    if code in (2, 3, 45, 48):
+        return "多云寡照" if rad_wm2 < 140.0 else "晴间多云", "rainy" if rad_wm2 < 110.0 else "sunny"
+    return "晴朗", "sunny"
+
+
 class ConnectionManager:
     def __init__(self) -> None:
         self.active: List[WebSocket] = []
@@ -126,6 +183,7 @@ class GreenhouseEngine:
     def __init__(self) -> None:
         self.agentarts_webhook_url: str = os.environ.get("AGENTARTS_WEBHOOK_URL", "").strip()
         self.agentarts_api_token: str = os.environ.get("AGENTARTS_API_TOKEN", "").strip()
+        self.weather_cache: Dict[str, tuple[float, Dict[str, Any]]] = {}
         self.reset()
 
     def reset(self) -> None:
@@ -147,13 +205,24 @@ class GreenhouseEngine:
         self.active_preset: Optional[str] = None
         self.rule_cooldowns: Dict[str, float] = {}
         self.last_webhook_ts: float = 0.0
+
+        # Real-world horticulture & telemetry tracking
+        self.dli_mol: float = 8.2
+        self.ec_ms: float = 1.48
+        self.ph: float = 6.02
+        self.daily_kwh: float = 2.40
+        self.real_weather: Optional[Dict[str, Any]] = None
+        self.telemetry_source: str = "simulation"
+        self.hardware_source_id: Optional[str] = None
+        self.last_hardware_ts: float = 0.0
+
         self.logs: List[Dict[str, Any]] = [
             {
                 "id": f"init-{uuid.uuid4().hex[:6]}",
                 "time": now_hms(),
                 "tag": "云端中枢",
                 "level": "info",
-                "message": "FastAPI 跨端同步中枢已就绪（WebSocket + 双协议 MCP + AI 自动托管）。",
+                "message": "FastAPI 跨端中枢就绪（VPD/露点/DLI 热力学仿真 + Open-Meteo 气象 + 双协议 MCP）。",
             }
         ]
 
@@ -174,6 +243,36 @@ class GreenhouseEngine:
         self.logs = [entry] + self.logs[:59]
         return entry
 
+    def compute_power_kw(self) -> float:
+        d = self.devices
+        kw = 0.05  # IoT controllers & sensors base draw
+        if d["grow_light"] == "ON":
+            kw += 1.60
+        if d["exhaust_fan"] == "ON":
+            kw += 1.10
+        if d["drip_pump"] == "ON":
+            kw += 0.75
+        if d["heater"] == "ON":
+            kw += 4.50
+        if d["roof_vent"] == "OPEN":
+            kw += 0.02
+        return round(kw, 2)
+
+    def compute_agronomy(self) -> Dict[str, Any]:
+        thermo = compute_vpd_and_dew(self.sensors["temperature"], self.sensors["humidity"])
+        power_kw = self.compute_power_kw()
+        return {
+            **thermo,
+            "dli_mol": round(self.dli_mol, 2),
+            "dli_target_mol": 14.0,
+            "dli_progress_pct": round(min(100.0, (self.dli_mol / 14.0) * 100.0), 1),
+            "ec_ms": round(self.ec_ms, 2),
+            "ph": round(self.ph, 2),
+            "power_kw": power_kw,
+            "daily_kwh": round(self.daily_kwh, 2),
+            "daily_cost_cny": round(self.daily_kwh * TARIFF_CNY_PER_KWH, 2),
+        }
+
     def snapshot(self) -> Dict[str, Any]:
         return {
             "growth_stage": self.growth_stage,
@@ -185,6 +284,10 @@ class GreenhouseEngine:
             "outdoor_temp": self.outdoor_temp,
             "weather_mode": self.weather_mode,
             "weather_forecast": self.weather_forecast,
+            "real_weather": self.real_weather,
+            "agronomy": self.compute_agronomy(),
+            "telemetry_source": self.telemetry_source,
+            "hardware_source_id": self.hardware_source_id,
             "ai_autopilot": self.ai_autopilot,
             "agentarts_connected": bool(self.agentarts_webhook_url),
             "active_preset": self.active_preset,
@@ -215,46 +318,65 @@ class GreenhouseEngine:
         return log
 
     def tick_physics(self) -> None:
+        # Revert hardware source back to simulation if no ESP32 heartbeat for 30s
+        if self.telemetry_source == "hardware" and (time.monotonic() - self.last_hardware_ts > 30.0):
+            self.telemetry_source = "simulation"
+            self.hardware_source_id = None
+
         s = self.sensors
         d = self.devices
 
-        d_temp = (self.outdoor_temp - s["temperature"]) * (
-            0.055 if d["roof_vent"] == "OPEN" else 0.010
-        )
-        if d["heater"] == "ON":
-            d_temp += 0.35
-        if d["exhaust_fan"] == "ON":
-            d_temp -= 0.14
-        s["temperature"] = round(clamp(s["temperature"] + d_temp, -10.0, 50.0), 1)
+        if self.telemetry_source != "hardware":
+            d_temp = (self.outdoor_temp - s["temperature"]) * (
+                0.055 if d["roof_vent"] == "OPEN" else 0.010
+            )
+            if d["heater"] == "ON":
+                d_temp += 0.35
+            if d["exhaust_fan"] == "ON":
+                d_temp -= 0.14
+            noise_t = random.uniform(-0.04, 0.04)
+            s["temperature"] = round(clamp(s["temperature"] + d_temp + noise_t, -10.0, 50.0), 1)
 
-        d_hum = 0.05
-        if d["exhaust_fan"] == "ON":
-            d_hum -= 0.65
-        if d["roof_vent"] == "OPEN":
-            d_hum -= 0.35
+            d_hum = 0.05
+            if d["exhaust_fan"] == "ON":
+                d_hum -= 0.65
+            if d["roof_vent"] == "OPEN":
+                d_hum -= 0.35
+            if d["drip_pump"] == "ON":
+                d_hum += 0.25
+            if d["heater"] == "ON":
+                d_hum -= 0.20
+            noise_h = random.uniform(-0.12, 0.12)
+            s["humidity"] = round(clamp(s["humidity"] + d_hum + noise_h, 15.0, 98.0), 1)
+
+            target_light = (
+                max(s["light_intensity"], 18500.0)
+                if d["grow_light"] == "ON"
+                else s["light_intensity"]
+            )
+            d_light = (target_light - s["light_intensity"]) * 0.28 if d["grow_light"] == "ON" else 0.0
+            noise_l = random.uniform(-30.0, 30.0) if s["light_intensity"] > 200 else 0.0
+            s["light_intensity"] = round(clamp(s["light_intensity"] + d_light + noise_l, 0.0, 60000.0))
+
+            d_co2 = -1.2
+            if d["exhaust_fan"] == "ON" or d["roof_vent"] == "OPEN":
+                d_co2 += (620.0 - s["co2"]) * 0.08
+            s["co2"] = round(clamp(s["co2"] + d_co2 + random.uniform(-2.0, 2.0), 250.0, 2400.0))
+
+            d_soil = -0.04
+            if d["drip_pump"] == "ON":
+                d_soil += 0.60
+            s["soil_moisture"] = round(clamp(s["soil_moisture"] + d_soil, 15.0, 96.0), 1)
+
+        # Integrate DLI (mol/m2/d), coco-coir EC/pH, and electrical energy (kWh)
+        ppfd = s["light_intensity"] * 0.0185
+        self.dli_mol = clamp(self.dli_mol + ppfd * 1e-5, 0.0, 40.0)  # scaled smoothly for live demo visibility
         if d["drip_pump"] == "ON":
-            d_hum += 0.25
-        if d["heater"] == "ON":
-            d_hum -= 0.20
-        s["humidity"] = round(clamp(s["humidity"] + d_hum, 15.0, 98.0), 1)
-
-        target_light = (
-            max(s["light_intensity"], 18500.0)
-            if d["grow_light"] == "ON"
-            else s["light_intensity"]
-        )
-        d_light = (target_light - s["light_intensity"]) * 0.28 if d["grow_light"] == "ON" else 0.0
-        s["light_intensity"] = round(clamp(s["light_intensity"] + d_light, 0.0, 60000.0))
-
-        d_co2 = -1.2
-        if d["exhaust_fan"] == "ON" or d["roof_vent"] == "OPEN":
-            d_co2 += (620.0 - s["co2"]) * 0.08
-        s["co2"] = round(clamp(s["co2"] + d_co2, 250.0, 2400.0))
-
-        d_soil = -0.04
-        if d["drip_pump"] == "ON":
-            d_soil += 0.60
-        s["soil_moisture"] = round(clamp(s["soil_moisture"] + d_soil, 15.0, 96.0), 1)
+            self.ec_ms = clamp(self.ec_ms + (1.55 - self.ec_ms) * 0.05, 0.8, 2.6)
+            self.ph = clamp(self.ph + (6.00 - self.ph) * 0.05, 5.2, 7.2)
+        else:
+            self.ec_ms = clamp(self.ec_ms + random.uniform(-0.003, 0.004), 0.8, 2.6)
+        self.daily_kwh += self.compute_power_kw() / 3600.0
 
         self._push_history()
 
@@ -270,7 +392,6 @@ class GreenhouseEngine:
                 detail=f"Invalid action '{action}' for {device_id}. Allowed: {spec['allowed_states']}",
             )
 
-        # Physical-grade Ticket Guardrail: high-risk devices NEVER execute without human decision!
         if spec["requires_human_approval"]:
             existing = next(
                 (
@@ -294,10 +415,10 @@ class GreenhouseEngine:
             is_cold_vent = (
                 device_id == "roof_vent"
                 and action == "OPEN"
-                and self.sensors["temperature"] <= 10.0
+                and (self.sensors["temperature"] <= 10.0 or self.outdoor_temp <= 5.0)
             )
             risk_warning = (
-                f"低温冻害红线告警：当前棚温仅 {self.sensors['temperature']}°C（≤10°C），开启顶窗将造成花期/果期冻害！"
+                f"低温冻害红线告警：当前棚温 {self.sensors['temperature']}°C / 棚外 {self.outdoor_temp}°C，严禁开顶窗防冻！"
                 if is_cold_vent
                 else f"高风险设备操作拦截：【{spec['label']}】设为 {action} 属于高风险动作，须由管理员在手机 H5 二次审批。"
             )
@@ -366,12 +487,12 @@ class GreenhouseEngine:
         raise HTTPException(status_code=404, detail=f"未找到审批工单: {approval_id}")
 
     def evaluate_autopilot_actions(self, force: bool = False) -> List[Dict[str, Any]]:
-        """Evaluate agronomic thresholds and return triggered control results (cooldown-safe)."""
         now = time.monotonic()
         s = self.sensors
         d = self.devices
         stage = self.growth_stage
         ranges = STAGE_RANGES.get(stage, STAGE_RANGES["现蕾开花期"])
+        agronomy = self.compute_agronomy()
         results: List[Dict[str, Any]] = []
 
         def can_fire(rule_key: str, cooldown_sec: float = 8.0) -> bool:
@@ -391,7 +512,7 @@ class GreenhouseEngine:
                     self.control_device(
                         "grow_light",
                         "ON",
-                        f"光照 {int(s['light_intensity'])} Lux 低于{stage}下限，AI 自动开启补光灯。",
+                        f"光照 {int(s['light_intensity'])} Lux 低于{stage}下限（DLI {agronomy['dli_mol']}/14.0），开启补光灯。",
                         source="AUTOPILOT",
                     )
                 )
@@ -401,66 +522,70 @@ class GreenhouseEngine:
                     self.control_device(
                         "grow_light",
                         "OFF",
-                        f"自然光照已达 {int(s['light_intensity'])} Lux，AI 自动关闭补光灯节能。",
+                        f"自然光照已达 {int(s['light_intensity'])} Lux，关闭补光灯节能。",
                         source="AUTOPILOT",
                     )
                 )
 
-        # 2. Low-risk: Exhaust Fan (high humidity or high temperature)
+        # 2. Low-risk: Exhaust Fan (using VPD & dew-margin in addition to temp/hum!)
         max_hum = ranges["humidity"][1]
         max_temp = ranges["temperature"][1]
-        if (s["humidity"] > max_hum + 7.0 or s["temperature"] > max_temp + 4.0) and d["exhaust_fan"] != "ON":
+        if (
+            s["humidity"] > max_hum + 7.0
+            or s["temperature"] > max_temp + 4.0
+            or agronomy["condensation_risk"] == "高危"
+        ) and d["exhaust_fan"] != "ON":
             if can_fire("exhaust_fan_on"):
                 results.append(
                     self.control_device(
                         "exhaust_fan",
                         "ON",
-                        f"棚内温湿度异常（{s['temperature']}°C / {s['humidity']}%RH），AI 自动开启排风扇通风降湿。",
+                        f"VPD={agronomy['vpd_kpa']}kPa（{agronomy['vpd_status']}）/ 露点余量 {agronomy['dew_margin_c']}°C，开启排风扇防病降湿。",
                         source="AUTOPILOT",
                     )
                 )
-        elif s["humidity"] <= max_hum - 5.0 and s["temperature"] <= max_temp and d["exhaust_fan"] == "ON":
+        elif s["humidity"] <= max_hum - 5.0 and s["temperature"] <= max_temp and agronomy["condensation_risk"] == "安全" and d["exhaust_fan"] == "ON":
             if can_fire("exhaust_fan_off"):
                 results.append(
                     self.control_device(
                         "exhaust_fan",
                         "OFF",
-                        f"温湿度已回归适宜区间（{s['temperature']}°C / {s['humidity']}%RH），AI 关闭排风扇。",
+                        f"温湿度与 VPD({agronomy['vpd_kpa']}kPa) 已恢复理想区间，关闭排风扇。",
                         source="AUTOPILOT",
                     )
                 )
 
-        # 3. High-risk: Cold protection (close roof_vent / open heater via guardrail ticket)
-        if s["temperature"] <= 10.0 or self.outdoor_temp <= 5.0:
+        # 3. High-risk: Cold protection (close roof_vent / open heater — conflict-aware!)
+        if s["temperature"] <= 12.0 or self.outdoor_temp <= 5.0:
             if d["roof_vent"] == "OPEN" and not self.has_pending_ticket("roof_vent", "CLOSED"):
                 if can_fire("vent_close_cold", 15.0):
                     results.append(
                         self.control_device(
                             "roof_vent",
                             "CLOSED",
-                            f"寒潮/低温预警（棚内 {s['temperature']}°C / 棚外 {self.outdoor_temp}°C），申请紧急关闭顶窗防冻。",
+                            f"寒潮/低温预警（棚内 {s['temperature']}°C / 棚外 {self.outdoor_temp}°C），申请紧急关闭顶窗。",
                             source="AUTOPILOT",
                         )
                     )
-            if s["temperature"] <= 10.0 and d["heater"] == "OFF" and not self.has_pending_ticket("heater", "ON"):
+            if (s["temperature"] <= 11.5) and d["heater"] == "OFF" and not self.has_pending_ticket("heater", "ON"):
                 if can_fire("heater_on_cold", 15.0):
                     results.append(
                         self.control_device(
                             "heater",
                             "ON",
-                            f"棚温跌至 {s['temperature']}°C（低于{stage}冻害警戒），申请人工审批开启暖风机补温。",
+                            f"棚温 {s['temperature']}°C 偏低（且外温 {self.outdoor_temp}°C 严禁开顶窗），申请暖风机升温提 VPD。",
                             source="AUTOPILOT",
                         )
                     )
 
-        # 4. High-risk: Heatwave roof vent relief
-        if s["temperature"] >= 30.0 and d["roof_vent"] == "CLOSED" and not self.has_pending_ticket("roof_vent", "OPEN"):
+        # 4. High-risk: Heatwave roof vent relief (only when outdoor isn't freezing!)
+        if s["temperature"] >= 30.0 and self.outdoor_temp > 10.0 and d["roof_vent"] == "CLOSED" and not self.has_pending_ticket("roof_vent", "OPEN"):
             if can_fire("vent_open_heat", 15.0):
                 results.append(
                     self.control_device(
                         "roof_vent",
                         "OPEN",
-                        f"棚内高温达 {s['temperature']}°C（>{max_temp}°C），申请开启屋脊天窗强力散热。",
+                        f"棚内高温达 {s['temperature']}°C（VPD {agronomy['vpd_kpa']}kPa），申请开启屋脊天窗强力散热。",
                         source="AUTOPILOT",
                     )
                 )
@@ -472,7 +597,7 @@ class GreenhouseEngine:
                     self.control_device(
                         "drip_pump",
                         "ON",
-                        f"土壤湿度降至 {s['soil_moisture']}%，申请开启滴灌水泵补充水肥。",
+                        f"土壤湿度 {s['soil_moisture']}%（基质 EC {agronomy['ec_ms']} mS/cm），申请开启滴灌水肥。",
                         source="AUTOPILOT",
                     )
                 )
@@ -483,8 +608,68 @@ class GreenhouseEngine:
 engine = GreenhouseEngine()
 
 
+async def fetch_real_open_meteo(region_key: str) -> Dict[str, Any]:
+    if region_key not in REAL_REGIONS:
+        raise HTTPException(status_code=400, detail=f"Unknown region: {region_key}")
+
+    cached = engine.weather_cache.get(region_key)
+    if cached and (time.time() - cached[0] < 600.0):
+        return cached[1]
+
+    reg = REAL_REGIONS[region_key]
+    url = (
+        f"https://api.open-meteo.com/v1/forecast"
+        f"?latitude={reg['lat']}&longitude={reg['lon']}"
+        f"&current=temperature_2m,relative_humidity_2m,wind_speed_10m,shortwave_radiation,weather_code"
+        f"&hourly=temperature_2m,precipitation_probability&forecast_days=2&timezone=Asia%2FShanghai"
+    )
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        resp = await client.get(url)
+        resp.raise_for_status()
+        raw = resp.json()
+
+    cur = raw["current"]
+    hourly = raw.get("hourly", {})
+    temps_24 = (hourly.get("temperature_2m") or [])[:24]
+    probs_24 = (hourly.get("precipitation_probability") or [])[:24]
+
+    temp_c = float(cur["temperature_2m"])
+    rh = float(cur["relative_humidity_2m"])
+    wind_kmh = float(cur["wind_speed_10m"])
+    rad_wm2 = float(cur["shortwave_radiation"])
+    w_code = int(cur["weather_code"])
+
+    cond_text, mapped_mode = wmo_code_to_desc(w_code, rad_wm2, temp_c)
+    min_24 = round(min(temps_24), 1) if temps_24 else temp_c
+    max_24 = round(max(temps_24), 1) if temps_24 else temp_c
+    rain_prob = int(max(probs_24)) if probs_24 else 0
+
+    info = {
+        "region_key": region_key,
+        "region_name": reg["name"],
+        "source": "Open-Meteo 实时气象站",
+        "observed_at": cur.get("time", now_hms()),
+        "temperature_c": round(temp_c, 1),
+        "humidity_pct": round(rh, 1),
+        "wind_speed_kmh": round(wind_kmh, 1),
+        "solar_radiation_wm2": round(rad_wm2, 1),
+        "estimated_outdoor_lux": round(rad_wm2 * 110.0),
+        "weather_code": w_code,
+        "condition": cond_text,
+        "mapped_weather_mode": mapped_mode,
+        "forecast_24h_min_c": min_24,
+        "forecast_24h_max_c": max_24,
+        "forecast_24h_rain_prob_pct": rain_prob,
+        "summary": (
+            f"【{reg['name']}】实测 {temp_c:.1f}°C · {cond_text} · 风速 {wind_kmh:.1f}km/h · "
+            f"太阳辐射 {rad_wm2:.0f}W/m²；未来24h {min_24}~{max_24}°C（降水概率 {rain_prob}%）。"
+        ),
+    }
+    engine.weather_cache[region_key] = (time.time(), info)
+    return info
+
+
 async def dispatch_autopilot(force: bool = False) -> None:
-    """Invoke external Huawei Cloud AgentArts webhook if configured, or run built-in AI policy."""
     if not engine.ai_autopilot and not force:
         return
 
@@ -496,7 +681,7 @@ async def dispatch_autopilot(force: bool = False) -> None:
             if engine.agentarts_api_token:
                 headers["Authorization"] = f"Bearer {engine.agentarts_api_token}"
             payload = {
-                "query": "上帝视角环境状态已发生变化，请立即调用 get_greenhouse_status 工具查看当前温室传感器与天气预报，按草莓生育期规范自主决策并通过 control_device 执行动作。",
+                "query": "上帝视角或真实气象已更新，请立即调用 get_greenhouse_status 工具查看温湿度、VPD、露点余量、DLI与真实气象预报，按草莓农艺规范自主决策并通过 control_device 执行。",
                 "context": engine.snapshot(),
             }
             try:
@@ -542,7 +727,7 @@ async def lifespan(_app: FastAPI):
         task.cancel()
 
 
-app = FastAPI(title="BerryTwin Greenhouse Sync & Dual-Protocol MCP Backend", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="BerryTwin Greenhouse Sync & Dual-Protocol MCP Backend", version="2.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -570,6 +755,20 @@ class StageReq(BaseModel):
 class WeatherReq(BaseModel):
     weather_mode: str
     apply_shock: bool = True
+
+
+class RealWeatherReq(BaseModel):
+    region: str = "dandong"
+    sync_mode: bool = True
+
+
+class IoTTelemetryReq(BaseModel):
+    source_id: str = "esp32-01"
+    temperature: Optional[float] = None
+    humidity: Optional[float] = None
+    light_intensity: Optional[float] = None
+    co2: Optional[float] = None
+    soil_moisture: Optional[float] = None
 
 
 class AutopilotReq(BaseModel):
@@ -609,9 +808,68 @@ async def api_override_sensors(payload: Dict[str, float]):
     return engine.snapshot()
 
 
+@app.post("/api/iot/telemetry")
+async def api_iot_telemetry(req: IoTTelemetryReq):
+    """Real ESP32 / edge hardware sensor ingestion endpoint (Hardware-in-the-Loop)."""
+    engine.telemetry_source = "hardware"
+    engine.hardware_source_id = req.source_id
+    engine.last_hardware_ts = time.monotonic()
+
+    updates = {
+        "temperature": req.temperature,
+        "humidity": req.humidity,
+        "light_intensity": req.light_intensity,
+        "co2": req.co2,
+        "soil_moisture": req.soil_moisture,
+    }
+    for k, val in updates.items():
+        if val is not None and k in CONTRACT["sensors"]:
+            meta = CONTRACT["sensors"][k]
+            engine.sensors[k] = round(clamp(float(val), float(meta["min"]), float(meta["max"])), 1)
+    engine._push_history()
+    await manager.broadcast("state_update", engine.snapshot())
+    if engine.ai_autopilot:
+        await dispatch_autopilot(force=False)
+    return engine.snapshot()
+
+
 @app.post("/api/weather")
 async def api_set_weather(req: WeatherReq):
     log = engine.apply_weather(req.weather_mode, apply_shock=req.apply_shock)
+    await manager.broadcast("ai_log", {"log": log})
+    await manager.broadcast("state_update", engine.snapshot())
+    if engine.ai_autopilot:
+        await dispatch_autopilot(force=False)
+    return engine.snapshot()
+
+
+@app.post("/api/weather/real")
+async def api_sync_real_weather(req: RealWeatherReq):
+    try:
+        info = await fetch_real_open_meteo(req.region)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Open-Meteo 实时气象请求失败: {exc}")
+
+    engine.real_weather = info
+    if req.sync_mode:
+        engine.weather_mode = info["mapped_weather_mode"]
+        engine.outdoor_temp = info["temperature_c"]
+        engine.weather_forecast = info["summary"]
+        # Reflect realistic glasshouse transmission (approx 68% light inside glasshouse, warmer buffered temp)
+        inside_lux = round(clamp(info["estimated_outdoor_lux"] * 0.68, 80.0, 52000.0))
+        engine.sensors["light_intensity"] = inside_lux
+        if info["temperature_c"] < 10.0:
+            engine.sensors["temperature"] = round(max(6.5, info["temperature_c"] + 5.5), 1)
+        elif info["temperature_c"] > 28.0:
+            engine.sensors["temperature"] = round(min(38.0, info["temperature_c"] + 2.0), 1)
+        else:
+            engine.sensors["temperature"] = round(info["temperature_c"] + 3.5, 1)
+        engine.sensors["humidity"] = round(clamp(info["humidity_pct"] * 0.92, 35.0, 94.0), 1)
+        engine._push_history()
+
+    log = engine.add_log("真实气象同步", "info", info["summary"])
     await manager.broadcast("ai_log", {"log": log})
     await manager.broadcast("state_update", engine.snapshot())
     if engine.ai_autopilot:
@@ -638,10 +896,11 @@ async def api_set_autopilot(req: AutopilotReq):
 async def api_trigger_ai():
     await dispatch_autopilot(force=True)
     if not engine.logs or engine.logs[0]["tag"] not in ("AI 托管", "护栏拦截", "MCP 自动"):
+        ag = engine.compute_agronomy()
         log = engine.add_log(
             "AI 巡检",
             "info",
-            f"已检索【{engine.growth_stage}】规范，当前传感器与天气（{engine.weather_mode}）处于稳态或已处于调控中。",
+            f"已检索【{engine.growth_stage}】规范，VPD={ag['vpd_kpa']}kPa（{ag['vpd_status']}）、露点余量={ag['dew_margin_c']}°C，当前处于稳态。",
         )
         await manager.broadcast("ai_log", {"log": log})
     await manager.broadcast("state_update", engine.snapshot())
@@ -702,13 +961,15 @@ async def api_apply_scenario(preset_id: str):
     engine.active_preset = preset_id
     engine.weather_mode = (
         "snow"
-        if preset_id == "act1_cold_wave"
+        if preset_id in ("act1_cold_wave", "conflict_humid_cold")
         else "rainy"
         if preset_id == "act2_low_light_and_freeze_guardrail"
         else "sunny"
     )
     engine.outdoor_temp = (
-        3.0
+        1.5
+        if preset_id == "conflict_humid_cold"
+        else 3.0
         if preset_id == "act1_cold_wave"
         else 4.5
         if preset_id == "act2_low_light_and_freeze_guardrail"
@@ -718,7 +979,7 @@ async def api_apply_scenario(preset_id: str):
         p.get("mock_weather_forecast") or WEATHER_SPECS[engine.weather_mode]["forecast"]
     )
     engine._push_history()
-    log = engine.add_log("场景预设", "info", f"已加载演示场景：{p['title']}")
+    log = engine.add_log("场景预设", "alert" if preset_id == "conflict_humid_cold" else "info", f"已加载演示场景：{p['title']}")
     await manager.broadcast("ai_log", {"log": log})
     await manager.broadcast("state_update", engine.snapshot())
     return engine.snapshot()
@@ -776,7 +1037,6 @@ async def handle_jsonrpc_message(body: Dict[str, Any]) -> Optional[Dict[str, Any
     method = body.get("method", "")
     params = body.get("params") or {}
 
-    # JSON-RPC notifications (no id, or notifications/*) do not expect a JSON-RPC result
     if req_id is None or method.startswith("notifications/"):
         return None
 
@@ -791,7 +1051,7 @@ async def handle_jsonrpc_message(body: Dict[str, Any]) -> Optional[Dict[str, Any
             "result": {
                 "protocolVersion": client_proto,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "berrytwin-virtual-greenhouse", "version": "2.0.0"},
+                "serverInfo": {"name": "berrytwin-virtual-greenhouse", "version": "2.1.0"},
             },
         }
 
@@ -817,6 +1077,9 @@ async def handle_jsonrpc_message(body: Dict[str, Any]) -> Optional[Dict[str, Any
                 "weather_mode": engine.weather_mode,
                 "outdoor_temp": engine.outdoor_temp,
                 "weather_forecast": engine.weather_forecast,
+                "real_weather": engine.real_weather,
+                "agronomy": engine.compute_agronomy(),
+                "telemetry_source": engine.telemetry_source,
                 "ai_autopilot": engine.ai_autopilot,
                 "sensors": engine.sensors,
                 "devices": engine.devices,

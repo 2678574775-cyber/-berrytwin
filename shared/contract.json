@@ -243,6 +243,8 @@
     "get_state": "GET /api/state",
     "override_sensors": "POST /api/sensors/override",
     "set_weather": "POST /api/weather",
+    "sync_real_weather": "POST /api/weather/real",
+    "iot_telemetry": "POST /api/iot/telemetry",
     "set_autopilot": "POST /api/autopilot",
     "trigger_ai": "POST /api/ai/trigger",
     "apply_scenario": "POST /api/scenarios/{preset_id}",
@@ -314,6 +316,25 @@
         "drip_pump": "OFF",
         "heater": "OFF"
       }
+    },
+    "conflict_humid_cold": {
+      "title": "复杂冲突考题：高湿 89% + 棚外寒潮 1.5°C",
+      "growth_stage": "现蕾开花期",
+      "sensors": {
+        "temperature": 11.0,
+        "humidity": 89.0,
+        "light_intensity": 4200,
+        "co2": 910,
+        "soil_moisture": 73.0
+      },
+      "devices": {
+        "grow_light": "OFF",
+        "exhaust_fan": "OFF",
+        "roof_vent": "CLOSED",
+        "drip_pump": "OFF",
+        "heater": "OFF"
+      },
+      "mock_weather_forecast": "高湿寒潮并发冲突：棚内湿度 89%RH 极易爆灰霉病，但棚外寒潮仅 1.5°C，严禁开顶窗！"
     }
   }
 }

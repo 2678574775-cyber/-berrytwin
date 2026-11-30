@@ -230,6 +230,51 @@ def build_materials():
         "Mat_LED_Amber", (0.95, 0.62, 0.08, 1.0), metallic=0.1, roughness=0.25,
         emission_color=(0.95, 0.62, 0.08, 1.0), emission_strength=1.5
     )
+    mats["terrain_grass"] = make_material(
+        "Mat_Terrain_Grass", (0.19, 0.42, 0.18, 1.0), metallic=0.0, roughness=0.88
+    )
+    mats["terrain_hill"] = make_material(
+        "Mat_Terrain_Hill", (0.14, 0.31, 0.15, 1.0), metallic=0.0, roughness=0.86
+    )
+    mats["terrain_rock"] = make_material(
+        "Mat_Terrain_Rock", (0.36, 0.40, 0.45, 1.0), metallic=0.05, roughness=0.82
+    )
+    mats["river_bed"] = make_material(
+        "Mat_River_Bed", (0.46, 0.40, 0.31, 1.0), metallic=0.0, roughness=0.92
+    )
+    mats["river_water"] = make_material(
+        "Mat_River_Water", (0.10, 0.56, 0.72, 1.0), metallic=0.12, roughness=0.08,
+        alpha=0.74, coat_weight=0.5, transparent=True
+    )
+    mats["wood"] = make_material(
+        "Mat_Timber_Wood", (0.44, 0.27, 0.14, 1.0), metallic=0.0, roughness=0.75
+    )
+    mats["village_wall"] = make_material(
+        "Mat_Village_Wall", (0.92, 0.90, 0.85, 1.0), metallic=0.0, roughness=0.78
+    )
+    mats["village_roof"] = make_material(
+        "Mat_Village_Roof", (0.20, 0.24, 0.29, 1.0), metallic=0.1, roughness=0.65
+    )
+    mats["village_window"] = make_material(
+        "Mat_Village_Window", (0.25, 0.34, 0.44, 1.0), metallic=0.15, roughness=0.25,
+        emission_color=(1.0, 0.72, 0.28, 1.0), emission_strength=0.15
+    )
+    mats["tree_pine"] = make_material(
+        "Mat_Tree_Pine", (0.09, 0.28, 0.13, 1.0), metallic=0.0, roughness=0.80
+    )
+    mats["tree_broad"] = make_material(
+        "Mat_Tree_Broadleaf", (0.16, 0.46, 0.18, 1.0), metallic=0.0, roughness=0.76
+    )
+    mats["tree_trunk"] = make_material(
+        "Mat_Tree_Trunk", (0.31, 0.20, 0.12, 1.0), metallic=0.0, roughness=0.88
+    )
+    mats["solar_panel"] = make_material(
+        "Mat_Solar_Panel", (0.06, 0.14, 0.34, 1.0), metallic=0.72, roughness=0.18, coat_weight=0.4
+    )
+    mats["lamp_glow"] = make_material(
+        "Mat_Lamp_Glow", (0.98, 0.90, 0.70, 1.0), metallic=0.0, roughness=0.2,
+        emission_color=(1.0, 0.84, 0.45, 1.0), emission_strength=0.4
+    )
     mats["device_dark"] = make_material(
         "Mat_Device_DarkMetal", (0.14, 0.16, 0.19, 1.0), metallic=0.65, roughness=0.38
     )
@@ -1268,6 +1313,298 @@ def apply_demo_active_preview(studio_col, sun_data, bg):
 
 
 # ---------------------------------------------------------------------------
+# 6. Rural Environment Diorama (Mountains, River, Bridge, Village, Trees)
+# ---------------------------------------------------------------------------
+def river_center_x(y):
+    return 11.4 + 2.2 * math.sin(y * 0.13)
+
+
+def terrain_z(x, y):
+    """Smooth analytical elevation for the 58x58m rural diorama (flat plateau under greenhouse)."""
+    # Distance outside the central greenhouse + apron rectangle [-6.2..6.2, -8.2..8.2]
+    dx = max(0.0, abs(x) - 6.2)
+    dy = max(0.0, abs(y) - 8.2)
+    d_plat = math.hypot(dx, dy)
+    blend = min(1.0, d_plat / 3.8)
+    blend = blend * blend * (3.0 - 2.0 * blend)
+
+    z = -0.22
+    # Gentle rolling meadow undulation
+    rolling = 0.28 * math.sin(x * 0.18) * math.cos(y * 0.16) + 0.18 * math.cos((x + y) * 0.22)
+
+    # Village terrace knoll on the West (-X) side around [-24..-10, -12..+10]
+    village_knoll = 0.42 * math.exp(-(((x + 16.5) / 7.5) ** 2 + (y / 11.5) ** 2))
+
+    # Multi-layered rolling mountains along back (+Y > 10.5) & far back-left/right
+    m_back = max(0.0, (y - 10.5) / 18.0)
+    m_ridge = (m_back ** 1.35) * (
+        8.8
+        + 3.6 * math.sin(x * 0.16 + 0.6)
+        + 2.4 * math.cos(x * 0.29 - 0.8)
+        + 1.6 * math.sin(y * 0.21)
+    )
+    # Secondary side hills on far West (x < -19) and far East behind river (x > 18)
+    h_west = max(0.0, (-x - 19.5) / 9.5) ** 1.4 * (4.8 + 1.8 * math.sin(y * 0.22))
+    h_east = max(0.0, (x - 18.0) / 11.0) ** 1.35 * (4.4 + 2.1 * math.cos(y * 0.18 + 0.5))
+
+    # Carved S-curve river channel on East side
+    rx = river_center_x(y)
+    dist_r = abs(x - rx)
+    river_cut = 0.0
+    if dist_r < 3.4:
+        t = 1.0 - dist_r / 3.4
+        river_cut = 1.15 * (t * t * (3.0 - 2.0 * t))
+
+    z_env = -0.22 + rolling + village_knoll + m_ridge + h_west + h_east - river_cut
+    return z * (1.0 - blend) + z_env * blend
+
+
+def build_rural_environment(col, mats):
+    # --- 6A. Sculpted 58x58m Rural Terrain ---
+    bm_t = bmesh.new()
+    nx, ny = 52, 52
+    size_xy = 58.0
+    half = size_xy * 0.5
+    grid = []
+    for iy in range(ny + 1):
+        row = []
+        y = -half + (iy / ny) * size_xy
+        for ix in range(nx + 1):
+            x = -half + (ix / nx) * size_xy
+            z = terrain_z(x, y)
+            row.append(bm_t.verts.new((x, y, z)))
+        grid.append(row)
+
+    for iy in range(ny):
+        for ix in range(nx):
+            v00 = grid[iy][ix]
+            v10 = grid[iy][ix + 1]
+            v11 = grid[iy + 1][ix + 1]
+            v01 = grid[iy + 1][ix]
+            avg_z = (v00.co.z + v10.co.z + v11.co.z + v01.co.z) * 0.25
+            avg_x = (v00.co.x + v10.co.x + v11.co.x + v01.co.x) * 0.25
+            avg_y = (v00.co.y + v10.co.y + v11.co.y + v01.co.y) * 0.25
+            if avg_z < -0.52:
+                m_idx = 3  # sandy river bed
+            elif avg_z > 5.4:
+                m_idx = 2  # misty mountain rock
+            elif avg_z > 1.85 or (avg_y > 12.0 and avg_z > 0.6) or abs(avg_x) > 19.5:
+                m_idx = 1  # deeper hill green
+            else:
+                m_idx = 0  # lush pasture grass
+            f = bm_t.faces.new([v00, v10, v11, v01])
+            f.material_index = m_idx
+
+    make_mesh_object(
+        "rural_terrain", bm_t, col,
+        mat=[mats["terrain_grass"], mats["terrain_hill"], mats["terrain_rock"], mats["river_bed"]],
+        smooth=True,
+    )
+
+    # --- 6B. S-Curve River Surface + Pebbles + Wooden Footbridge ---
+    bm_w = bmesh.new()
+    segs = 44
+    y_min, y_max = -28.6, 28.6
+    water_z = -0.58
+    prev_l = prev_r = None
+    for si in range(segs + 1):
+        yi = y_min + (si / segs) * (y_max - y_min)
+        cx = river_center_x(yi)
+        vl = bm_w.verts.new((cx - 2.35, yi, water_z))
+        vr = bm_w.verts.new((cx + 2.35, yi, water_z))
+        if prev_l is not None:
+            f = bm_w.faces.new([prev_l, prev_r, vr, vl])
+            f.material_index = 0
+        prev_l, prev_r = vl, vr
+    make_mesh_object("rural_river", bm_w, col, mat=mats["river_water"], smooth=True)
+
+    # Footbridge spanning the river at Y = -5.8 + gravel path from greenhouse apron to bridge
+    bm_br = bmesh.new()
+    by = -5.8
+    bx = river_center_x(by)
+    # Gravel approach path from greenhouse East apron (X=4.7) to bridge (bx - 2.5)
+    add_box(bm_br, ((4.7 + bx - 2.3) * 0.5, by, -0.17), (max(1.0, bx - 7.0), 1.65, 0.08), mat_index=1)
+    # Stone bridge abutments
+    add_box(bm_br, (bx - 2.45, by, -0.35), (0.65, 2.0, 0.90), mat_index=1)
+    add_box(bm_br, (bx + 2.45, by, -0.35), (0.65, 2.0, 0.90), mat_index=1)
+    # Timber arched deck planks & guardrails
+    n_planks = 12
+    for pi in range(n_planks):
+        t = (pi + 0.5) / n_planks
+        px = (bx - 2.35) + t * 4.70
+        arch = 0.28 * math.sin(t * math.pi)
+        pz = -0.05 + arch
+        add_box(bm_br, (px, by, pz), (0.34, 1.75, 0.08), mat_index=0)
+    # Side railing posts & top rails
+    for side_y in (by - 0.80, by + 0.80):
+        for t in (0.0, 0.25, 0.5, 0.75, 1.0):
+            px = (bx - 2.2) + t * 4.4
+            pz = -0.05 + 0.28 * math.sin(t * math.pi)
+            add_beam(bm_br, (px, side_y, pz), (px, side_y, pz + 0.68), 0.06, 0.06, mat_index=0)
+        add_beam(bm_br, (bx - 2.2, side_y, 0.63), (bx, side_y, 0.91), 0.07, 0.06, mat_index=0)
+        add_beam(bm_br, (bx, side_y, 0.91), (bx + 2.2, side_y, 0.63), 0.07, 0.06, mat_index=0)
+
+    # Decorative riverside rocks
+    for ry in (-20.0, -14.5, -10.2, -1.8, 3.2, 8.6, 13.8, 19.5):
+        for side in (-1.0, 1.0):
+            if random.random() < 0.72:
+                rx_pos = river_center_x(ry) + side * random.uniform(2.05, 2.75)
+                rz_pos = terrain_z(rx_pos, ry) + 0.06
+                rad = random.uniform(0.24, 0.52)
+                bmesh.ops.create_icosphere(
+                    bm_br, subdivisions=1, radius=rad,
+                    matrix=Matrix.Translation((rx_pos, ry, rz_pos)) @ Matrix.Diagonal(Vector((1.2, 0.9, 0.65, 1.0))),
+                )
+    for f in bm_br.faces:
+        if f.material_index not in (0, 1):
+            f.material_index = 1
+    make_mesh_object("rural_bridge", bm_br, col, mat=[mats["wood"], mats["terrain_rock"]])
+
+    # --- 6C. Chinese New-Rural Village + Traditional Small Hoop Tunnels ---
+    bm_vil = bmesh.new()
+    # 0: wall, 1: roof, 2: window, 3: wood, 4: plastic_white, 5: soil, 6: crop_green
+    houses = [
+        (-15.5, -3.5, 3.6, 2.8, 2.2, 12.0),
+        (-19.8, 1.8, 4.0, 3.0, 2.4, -8.0),
+        (-14.8, 6.2, 3.4, 2.7, 2.1, 18.0),
+        (-20.5, -8.8, 3.5, 2.6, 2.1, 5.0),
+        (-19.5, 8.8, 3.6, 2.8, 2.2, -15.0),
+    ]
+    for hx, hy, hw, hd, hh, yaw_deg in houses:
+        hz = terrain_z(hx, hy) - 0.15
+        yaw = math.radians(yaw_deg)
+        rot_m = Euler((0.0, 0.0, yaw), "XYZ").to_matrix().to_4x4()
+
+        def place_part(local_pos, size, mat_idx, local_rot=None):
+            m = Matrix.Translation(Vector((hx, hy, hz))) @ rot_m @ Matrix.Translation(Vector(local_pos))
+            if local_rot is not None:
+                m = m @ Euler(local_rot, "XYZ").to_matrix().to_4x4()
+            m = m @ Matrix.Diagonal(Vector((size[0], size[1], size[2], 1.0)))
+            res = bmesh.ops.create_cube(bm_vil, size=1.0, matrix=m)
+            for f in bm_vil.faces:
+                if all(v in res["verts"] for v in f.verts):
+                    f.material_index = mat_idx
+
+        # White plaster body
+        place_part((0.0, 0.0, hh * 0.5), (hw, hd, hh), 0)
+        # Pitched dual-slope dark charcoal roof
+        roof_slope = math.radians(24.0)
+        slope_w = (hd * 0.5 + 0.35) / math.cos(roof_slope)
+        place_part((0.0, -hd * 0.25, hh + 0.28), (hw + 0.45, slope_w, 0.14), 1, (roof_slope, 0.0, 0.0))
+        place_part((0.0, hd * 0.25, hh + 0.28), (hw + 0.45, slope_w, 0.14), 1, (-roof_slope, 0.0, 0.0))
+        # Ridge beam
+        place_part((0.0, 0.0, hh + 0.55), (hw + 0.48, 0.16, 0.14), 1)
+        # Warm glowing windows & timber door facing +X (toward greenhouse)
+        place_part((hw * 0.5 + 0.02, 0.0, 0.92), (0.04, 0.72, 1.55), 3)
+        place_part((hw * 0.5 + 0.02, -hd * 0.28, 1.25), (0.04, 0.58, 0.62), 2)
+        place_part((hw * 0.5 + 0.02, hd * 0.28, 1.25), (0.04, 0.58, 0.62), 2)
+        place_part((0.0, -hd * 0.5 - 0.02, 1.25), (0.72, 0.04, 0.62), 2)
+
+    # 2 small traditional white hoop tunnels + open farmland plots near (-11.8, -11.5)
+    for hy_off in (-10.2, -13.4):
+        tx, ty = -11.8, hy_off
+        tz = terrain_z(tx, ty) - 0.05
+        # Half-cylinder style low hoop tunnel (5 facets)
+        add_box(bm_vil, (tx, ty, tz + 0.08), (4.6, 1.55, 0.16), mat_index=5)
+        add_cylinder(bm_vil, (tx - 2.2, ty, tz + 0.55), (tx + 2.2, ty, tz + 0.55), 0.76, segments=10, mat_index=4)
+    # Furrowed green field strips
+    for fi in range(4):
+        fy = -16.5 - fi * 1.15
+        fz = terrain_z(-11.5, fy) + 0.04
+        add_box(bm_vil, (-11.5, fy, fz), (5.4, 0.68, 0.14), mat_index=5)
+        add_box(bm_vil, (-11.5, fy, fz + 0.12), (5.1, 0.44, 0.16), mat_index=6)
+
+    make_mesh_object(
+        "rural_village", bm_vil, col,
+        mat=[
+            mats["village_wall"], mats["village_roof"], mats["village_window"],
+            mats["wood"], mats["trough_white"], mats["coco_coir"], mats["leaf"],
+        ],
+    )
+
+    # --- 6D. Stylized Low-Poly Trees (Pines on mountains + Broadleaf near village & river) ---
+    bm_tr = bmesh.new()
+    # 0: trunk, 1: pine, 2: broadleaf
+    pine_coords = [
+        (-22, 16), (-17, 19), (-12, 17), (-7, 21), (-2, 18), (4, 22), (9, 17), (16, 20), (22, 16),
+        (-24, 11), (-14, 23), (-4, 24), (7, 24), (18, 24), (24, 10), (-25, 4), (-25, -4), (23, 2),
+        (21, -8), (24, -14), (-9, 14), (2, 14), (14, 14), (-21, 21), (12, 23), (-19, -15),
+    ]
+    for px, py in pine_coords:
+        pz = terrain_z(px, py) - 0.1
+        scale = random.uniform(0.85, 1.38)
+        add_cylinder(bm_tr, (px, py, pz), (px, py, pz + 0.85 * scale), 0.12 * scale, segments=6, mat_index=0)
+        for tier, (z_off, r_b, h_c) in enumerate(((0.7, 0.85, 1.45), (1.55, 0.64, 1.25), (2.25, 0.42, 1.0))):
+            res = bmesh.ops.create_cone(
+                bm_tr, cap_ends=True, cap_tris=True, segments=6,
+                radius1=r_b * scale, radius2=0.04, depth=h_c * scale,
+                matrix=Matrix.Translation((px, py, pz + (z_off + h_c * 0.5) * scale)),
+            )
+            for f in bm_tr.faces:
+                if all(v in res["verts"] for v in f.verts):
+                    f.material_index = 1
+
+    broad_coords = [
+        (-12.5, -1.0), (-13.0, 3.2), (-18.0, -6.2), (-17.5, 4.5), (-22.0, -1.5),
+        (7.8, -9.5), (7.6, -2.5), (7.9, 4.8), (15.5, -9.0), (16.0, -1.2), (16.5, 6.8),
+        (6.8, -16.0), (-7.5, -15.5), (-15.8, -19.5), (17.5, -18.0), (3.5, -19.5),
+    ]
+    for bx_t, by_t in broad_coords:
+        bz = terrain_z(bx_t, by_t) - 0.1
+        sc = random.uniform(0.85, 1.25)
+        add_cylinder(bm_tr, (bx_t, by_t, bz), (bx_t, by_t, bz + 0.95 * sc), 0.11 * sc, segments=6, mat_index=0)
+        res = bmesh.ops.create_icosphere(
+            bm_tr, subdivisions=1, radius=0.72 * sc,
+            matrix=Matrix.Translation((bx_t, by_t, bz + 1.45 * sc)) @ Matrix.Diagonal(Vector((1.1, 1.0, 0.92, 1.0))),
+        )
+        for f in bm_tr.faces:
+            if all(v in res["verts"] for v in f.verts):
+                f.material_index = 2
+
+    make_mesh_object("rural_trees", bm_tr, col, mat=[mats["tree_trunk"], mats["tree_pine"], mats["tree_broad"]])
+
+    # --- 6E. Farm Accessories: Solar Panel Canopy, Courtyard Lamps & Outdoor Weather Mast ---
+    bm_acc = bmesh.new()
+    # 0: steel, 1: solar_panel, 2: device_dark, 3: lamp_glow, 4: sensor_white
+    # Solar canopy next to West wall (-5.25, +2.2)
+    sx, sy, sz = -5.25, 2.2, -0.20
+    for py_p in (sy - 1.4, sy + 1.4):
+        add_beam(bm_acc, (sx - 0.55, py_p, sz), (sx - 0.55, py_p, sz + 1.55), 0.06, 0.06, mat_index=0)
+        add_beam(bm_acc, (sx + 0.55, py_p, sz), (sx + 0.55, py_p, sz + 1.95), 0.06, 0.06, mat_index=0)
+    add_box(bm_acc, (sx, sy, sz + 1.78), (1.55, 3.4, 0.06), mat_index=2, rot_euler=(0.0, math.radians(-20.0), 0.0))
+    for pi in range(3):
+        add_box(bm_acc, (sx - 0.02, sy - 1.05 + pi * 1.05, sz + 1.82), (1.42, 0.94, 0.03), mat_index=1, rot_euler=(0.0, math.radians(-20.0), 0.0))
+
+    # 2 Courtyard solar lamp posts flanking entrance walkway
+    for lx in (-1.45, 1.45):
+        ly = -7.35
+        add_cylinder(bm_acc, (lx, ly, -0.02), (lx, ly, 2.35), 0.045, segments=8, mat_index=2)
+        add_box(bm_acc, (lx, ly, 2.40), (0.28, 0.28, 0.08), mat_index=2)
+        add_box(bm_acc, (lx, ly, 2.33), (0.22, 0.22, 0.08), mat_index=3)
+
+    # Outdoor meteorological mast at (-4.95, -6.55, -0.02)
+    mx, my, mz = -4.95, -6.55, -0.02
+    add_cylinder(bm_acc, (mx, my, mz), (mx, my, mz + 3.25), 0.045, segments=8, mat_index=0)
+    add_beam(bm_acc, (mx - 0.42, my, mz + 2.85), (mx + 0.42, my, mz + 2.85), 0.03, 0.03, mat_index=0)
+    add_cylinder(bm_acc, (mx - 0.36, my, mz + 2.88), (mx - 0.36, my, mz + 3.06), 0.075, segments=10, mat_index=4)
+    # 3-cup anemometer at top
+    for ci in range(3):
+        ca = ci * (2.0 * math.pi / 3.0)
+        cx_c = mx + 0.36 + math.cos(ca) * 0.16
+        cy_c = my + math.sin(ca) * 0.16
+        add_beam(bm_acc, (mx + 0.36, my, mz + 3.02), (cx_c, cy_c, mz + 3.02), 0.014, 0.014, mat_index=2)
+        res_cup = bmesh.ops.create_icosphere(bm_acc, subdivisions=1, radius=0.042, matrix=Matrix.Translation((cx_c, cy_c, mz + 3.02)))
+        for f in bm_acc.faces:
+            if all(v in res_cup["verts"] for v in f.verts):
+                f.material_index = 4
+
+    make_mesh_object(
+        "farm_accessories", bm_acc, col,
+        mat=[mats["steel"], mats["solar_panel"], mats["device_dark"], mats["lamp_glow"], mats["sensor_white"]],
+    )
+
+
+# ---------------------------------------------------------------------------
 # Main Execution
 # ---------------------------------------------------------------------------
 def main():
@@ -1278,12 +1615,14 @@ def main():
     col_cult = get_or_create_collection("02_Strawberry_Cultivation")
     col_dev = get_or_create_collection("03_Controllable_Devices")
     col_sens = get_or_create_collection("04_IoT_Sensors")
+    col_rural = get_or_create_collection("06_Rural_Environment")
     col_studio = get_or_create_collection("05_Render_Studio")
 
     build_architecture(col_arch, mats)
     build_cultivation(col_cult, mats)
     build_devices(col_dev, mats)
     build_sensors(col_sens, mats)
+    build_rural_environment(col_rural, mats)
     cam_obj, sun_data, bg = setup_render_studio(col_studio)
 
     # Set neutral default camera view
@@ -1323,7 +1662,12 @@ def main():
     aim_camera(cam_obj, (-11.0, 12.2, 7.6), (0.0, 0.2, 1.95))
     render_safe(os.path.join(RENDERS_DIR, "04_top_back_iso.png"))
 
-    print("[OK] All 4 verification renders complete!")
+    # 5. Wide Panorama Diorama Overview (Mountains + River + Village + Greenhouse)
+    cam_obj.data.lens = 30.0
+    aim_camera(cam_obj, (24.0, -25.0, 15.5), (-1.5, 2.0, 1.5))
+    render_safe(os.path.join(RENDERS_DIR, "05_diorama_overview.png"))
+
+    print("[OK] All 5 verification renders complete!")
 
 
 if __name__ == "__main__":

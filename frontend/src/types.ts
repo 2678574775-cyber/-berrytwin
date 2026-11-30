@@ -7,6 +7,7 @@ export type DeviceId = keyof typeof contractJson.devices;
 export type PresetId = keyof typeof contractJson.demo_presets;
 export type GrowthStage = (typeof contractJson.growth_stages)[number];
 export type WeatherMode = "sunny" | "rainy" | "snow" | "heatwave" | "night";
+export type RealRegionKey = "dandong" | "changfeng" | "wuhan" | "yantai";
 
 export type SensorData = Record<SensorKey, number>;
 export type SensorHistory = Record<SensorKey, number[]>;
@@ -38,6 +39,40 @@ export interface LogEntry {
   message: string;
 }
 
+export interface AgronomyMetrics {
+  vpd_kpa: number;
+  vpd_status: string;
+  dew_point_c: number;
+  dew_margin_c: number;
+  condensation_risk: string;
+  dli_mol: number;
+  dli_target_mol: number;
+  dli_progress_pct: number;
+  ec_ms: number;
+  ph: number;
+  power_kw: number;
+  daily_kwh: number;
+  daily_cost_cny: number;
+}
+
+export interface RealWeatherInfo {
+  region_key: RealRegionKey;
+  region_name: string;
+  source: string;
+  observed_at: string;
+  temperature_c: number;
+  humidity_pct: number;
+  wind_speed_kmh: number;
+  solar_radiation_wm2: number;
+  estimated_outdoor_lux: number;
+  condition: string;
+  mapped_weather_mode: WeatherMode;
+  forecast_24h_min_c: number;
+  forecast_24h_max_c: number;
+  forecast_24h_rain_prob_pct: number;
+  summary: string;
+}
+
 export interface GreenhouseSnapshot {
   growth_stage: GrowthStage;
   sensors: SensorData;
@@ -49,6 +84,10 @@ export interface GreenhouseSnapshot {
   backend_url: string;
   weather_mode: WeatherMode;
   weather_forecast?: string;
+  real_weather?: RealWeatherInfo | null;
+  agronomy: AgronomyMetrics;
+  telemetry_source: "simulation" | "hardware";
+  hardware_source_id?: string | null;
   ai_autopilot: boolean;
   outdoor_temp: number;
   active_preset: PresetId | null;

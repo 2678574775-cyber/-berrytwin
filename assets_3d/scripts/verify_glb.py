@@ -36,9 +36,14 @@ for dev_id, spec in contract["devices"].items():
         assert mat_name in mats, f"Missing material {mat_name}"
     print(f"DEVICE_OK {dev_id}: parent={p}, nodes={len(spec['gltf_nodes'])}, mat={mat_name}")
 
-for extra in ["sign_screen", "cabinet_screen", "greenhouse_sign", "control_cabinet"]:
+for extra in ["sign_screen", "cabinet_screen", "greenhouse_sign", "control_cabinet", "rural_terrain", "rural_river", "rural_bridge", "rural_village", "rural_trees", "farm_accessories"]:
     assert extra in objs, f"Missing showcase prop {extra}"
-print("PROPS_OK sign_screen & control_cabinet present")
+print("PROPS_OK sign_screen, control_cabinet & 06_Rural_Environment present")
+
+sign_obj = objs["sign_screen"]
+uv_layer = sign_obj.data.uv_layers.active
+assert uv_layer is not None and len(uv_layer.data) >= 4, "sign_screen missing UVs"
+print("SIGN_UV_SAMPLE:", [(round(d.uv[0], 2), round(d.uv[1], 2)) for d in uv_layer.data[:4]])
 
 for check_name in [
     "exhaust_fan_blades_1",

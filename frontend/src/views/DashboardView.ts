@@ -6,6 +6,7 @@ import {
   GreenhouseSnapshot,
   GrowthStage,
   PresetId,
+  RealRegionKey,
   SensorKey,
   STAGE_OPTIMAL_RANGES,
   WeatherMode,
@@ -101,7 +102,18 @@ export class DashboardView {
               <button class="btn-chip" data-preset="act1_cold_wave">Act 1 寒潮</button>
               <button class="btn-chip" data-preset="act2_low_light_and_freeze_guardrail">Act 2 补光+护栏</button>
               <button class="btn-chip" data-preset="act3_powdery_mildew">Act 3 白粉病</button>
+              <button class="btn-chip warn" data-preset="conflict_humid_cold" title="高湿 89% + 棚外寒潮 1.5°C 冲突考题">⚔️ 冲突考题</button>
               <button class="btn-chip ghost" id="btn-reset">复位</button>
+            </div>
+
+            <div class="real-weather-picker" title="接入 Open-Meteo 真实产区实时气象">
+              <select id="region-select">
+                <option value="dandong">📍 辽宁丹东</option>
+                <option value="changfeng">📍 安徽长丰</option>
+                <option value="wuhan">📍 湖北武汉</option>
+                <option value="yantai">📍 山东烟台</option>
+              </select>
+              <button class="btn-chip" id="btn-sync-real">🌐 同步真实气象</button>
             </div>
 
             <div class="weather-group" title="上帝视角：切换外部气象并自动触发 AI 研判">
@@ -136,12 +148,35 @@ export class DashboardView {
 
         <div id="model-status" class="model-pill loading">正在初始化 3D 场景...</div>
 
-        <!-- Left HUD: 5 Sensors + Sparklines + Fault Sliders -->
+        <!-- Left HUD: 5 Sensors + Sparklines + Agronomy & Energy Metrics -->
         <aside class="hud-panel left-panel">
           <div class="panel-header">
             <span>📡 棚内感知与趋势曲线</span>
-            <span class="panel-tag">60s 实时</span>
+            <span class="panel-tag" id="source-tag">仿真引擎</span>
           </div>
+          <div class="agronomy-grid" id="agronomy-grid">
+            <div class="agro-card">
+              <span class="agro-k">VPD 蒸腾压差</span>
+              <strong class="agro-v" id="agro-vpd">--</strong>
+              <small class="agro-s" id="agro-vpd-s">--</small>
+            </div>
+            <div class="agro-card">
+              <span class="agro-k">露点 / 结露余量</span>
+              <strong class="agro-v" id="agro-dew">--</strong>
+              <small class="agro-s" id="agro-dew-s">--</small>
+            </div>
+            <div class="agro-card">
+              <span class="agro-k">DLI 日累积光量子</span>
+              <strong class="agro-v" id="agro-dli">--</strong>
+              <small class="agro-s" id="agro-dli-s">目标 14.0</small>
+            </div>
+            <div class="agro-card">
+              <span class="agro-k">椰糠 EC / pH</span>
+              <strong class="agro-v" id="agro-ecph">--</strong>
+              <small class="agro-s" id="agro-power">功耗 -- kW</small>
+            </div>
+          </div>
+          <div class="real-weather-banner hidden" id="real-weather-banner"></div>
           <div class="sensor-list" id="sensor-list">
             ${sensorEntries
               .map(
@@ -205,7 +240,8 @@ export class DashboardView {
 
         <!-- Bottom Camera Preset Pill Bar -->
         <div class="camera-bar">
-          <button class="cam-btn active" data-cam="iso">🏛️ 全景俯瞰</button>
+          <button class="cam-btn" data-cam="overview">🏞️ 山水全景</button>
+          <button class="cam-btn active" data-cam="iso">🏛️ 温室近景</button>
           <button class="cam-btn" data-cam="interior">🍓 室内草莓槽</button>
           <button class="cam-btn" data-cam="roof">🪟 屋脊天窗</button>
           <button class="cam-btn" data-cam="utility">💧 风机与水泵</button>
@@ -295,6 +331,15 @@ export class DashboardView {
     this.root.querySelector("#btn-autopilot")?.addEventListener("click", () => {
       const next = !greenhouseClient.getSnapshot().ai_autopilot;
       void greenhouseClient.setAutopilot(next);
+    });
+
+    this.root.querySelector("#btn-sync-real")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      const sel = this.root.querySelector<HTMLSelectElement>("#region-select");
+      const region = (sel?.value || "dandong") as RealRegionKey;
+      btn.textContent = "⏳ 拉取中...";
+      await greenhouseClient.syncRealWeather(region);
+      btn.textContent = "🌐 同步真实气象";
     });
 
     this.root.querySelector("#btn-labels-toggle")?.addEventListener("click", (ev) => {
@@ -396,6 +441,49 @@ export class DashboardView {
     if (autoBtn) {
       autoBtn.textContent = snap.ai_autopilot ? "🤖 自动托管: 开" : "🤖 自动托管: 关";
       autoBtn.classList.toggle("active-toggle", snap.ai_autopilot);
+    }
+
+    const srcTag = this.root.querySelector<HTMLElement>("#source-tag");
+    if (srcTag) {
+      srcTag.textContent = snap.telemetry_source === "hardware" ? `🔌 真机:${snap.hardware_source_id || "ESP32"}` : "仿真+热力学";
+      srcTag.className = snap.telemetry_source === "hardware" ? "panel-tag ok" : "panel-tag";
+    }
+
+    const ag = snap.agronomy;
+    if (ag) {
+      const vpdEl = this.root.querySelector<HTMLElement>("#agro-vpd");
+      const vpdSEl = this.root.querySelector<HTMLElement>("#agro-vpd-s");
+      const dewEl = this.root.querySelector<HTMLElement>("#agro-dew");
+      const dewSEl = this.root.querySelector<HTMLElement>("#agro-dew-s");
+      const dliEl = this.root.querySelector<HTMLElement>("#agro-dli");
+      const dliSEl = this.root.querySelector<HTMLElement>("#agro-dli-s");
+      const ecphEl = this.root.querySelector<HTMLElement>("#agro-ecph");
+      const pwrEl = this.root.querySelector<HTMLElement>("#agro-power");
+
+      if (vpdEl) vpdEl.textContent = `${ag.vpd_kpa.toFixed(2)} kPa`;
+      if (vpdSEl) {
+        vpdSEl.textContent = ag.vpd_status;
+        vpdSEl.className = `agro-s ${ag.vpd_status === "理想区间" ? "ok" : "warn"}`;
+      }
+      if (dewEl) dewEl.textContent = `${ag.dew_point_c.toFixed(1)}°C / +${ag.dew_margin_c.toFixed(1)}°C`;
+      if (dewSEl) {
+        dewSEl.textContent = `结露：${ag.condensation_risk}`;
+        dewSEl.className = `agro-s ${ag.condensation_risk === "安全" ? "ok" : "warn"}`;
+      }
+      if (dliEl) dliEl.textContent = `${ag.dli_mol.toFixed(1)} mol`;
+      if (dliSEl) dliSEl.textContent = `达标 ${ag.dli_progress_pct.toFixed(0)}%`;
+      if (ecphEl) ecphEl.textContent = `${ag.ec_ms.toFixed(2)} / ${ag.ph.toFixed(1)}`;
+      if (pwrEl) pwrEl.textContent = `⚡ ${ag.power_kw.toFixed(2)}kW · ¥${ag.daily_cost_cny.toFixed(2)}`;
+    }
+
+    const rwEl = this.root.querySelector<HTMLElement>("#real-weather-banner");
+    if (rwEl) {
+      if (snap.real_weather) {
+        rwEl.classList.remove("hidden");
+        rwEl.textContent = snap.real_weather.summary;
+      } else {
+        rwEl.classList.add("hidden");
+      }
     }
 
     const conn = this.root.querySelector<HTMLElement>("#conn-badge");

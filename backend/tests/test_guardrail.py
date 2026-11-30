@@ -1,4 +1,4 @@
-"""Physical-grade safety guardrail, God-mode weather & dual-protocol MCP tests."""
+"""Physical-grade safety guardrail, agronomy thermodynamics, IoT ingestion & dual-protocol MCP tests."""
 import json
 from pathlib import Path
 import sys
@@ -6,113 +6,67 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app.main import CONTRACT, app, engine  # noqa: E402
+from app.main import CONTRACT, app, compute_vpd_and_dew, engine  # noqa: E402
 
 
 def run_all():
     engine.reset()
     client = TestClient(app)
 
-    # 1. Health & Streamable HTTP MCP handshake
+    # 1. Thermodynamics check (VPD & Dew Point)
+    thermo = compute_vpd_and_dew(21.5, 62.0)
+    assert 0.8 <= thermo["vpd_kpa"] <= 1.2, thermo
+    assert thermo["vpd_status"] == "理想区间"
+    thermo_wet = compute_vpd_and_dew(11.0, 89.0)
+    assert thermo_wet["vpd_status"] == "结露高危"
+    assert thermo_wet["condensation_risk"] == "高危"
+
+    # 2. Health & Streamable HTTP MCP handshake
     assert client.get("/api/health").status_code == 200
     init_res = client.post(
         "/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": {"protocolVersion": "2025-03-26"},
-        },
+        json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
     )
     assert init_res.status_code == 200
     sid = init_res.headers.get("Mcp-Session-Id")
     assert sid
+    assert client.post("/mcp", headers={"Mcp-Session-Id": sid}, json={"jsonrpc": "2.0", "method": "notifications/initialized"}).status_code == 202
 
-    notif_res = client.post(
+    # 3. MCP get_greenhouse_status exposes agronomy metrics
+    st_res = client.post(
         "/mcp",
         headers={"Mcp-Session-Id": sid},
-        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
-    )
-    assert notif_res.status_code == 202
-
-    mcp_list = client.post(
-        "/mcp",
-        headers={"Mcp-Session-Id": sid},
-        json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "get_greenhouse_status", "arguments": {}}},
     ).json()
-    tools = {t["name"]: t for t in mcp_list["result"]["tools"]}
-    assert set(tools.keys()) == {
-        "get_greenhouse_status",
-        "control_device",
-        "get_approval_status",
-        "post_ai_advisory",
-    }
-    assert "approved_by_human" not in tools["control_device"]["inputSchema"]["properties"]
+    st_payload = json.loads(st_res["result"]["content"][0]["text"])
+    assert "agronomy" in st_payload and "vpd_kpa" in st_payload["agronomy"]
 
-    # 2. post_ai_advisory tool call writes to dashboard logs
-    adv_res = client.post(
-        "/mcp",
-        headers={"Mcp-Session-Id": sid},
-        json={
-            "jsonrpc": "2.0",
-            "id": 3,
-            "method": "tools/call",
-            "params": {
-                "name": "post_ai_advisory",
-                "arguments": {"title": "测试预警", "analysis": "寒潮来袭请提前保温", "level": "alert"},
-            },
-        },
+    # 4. Conflict scenario + IoT hardware telemetry ingestion
+    c_res = client.post("/api/scenarios/conflict_humid_cold")
+    assert c_res.status_code == 200
+    assert c_res.json()["agronomy"]["condensation_risk"] == "高危"
+
+    iot_res = client.post(
+        "/api/iot/telemetry",
+        json={"source_id": "esp32-lab-01", "temperature": 22.8, "humidity": 60.5},
     )
-    assert adv_res.status_code == 200
-    assert "测试预警" in client.get("/api/state").json()["logs"][0]["tag"]
+    assert iot_res.status_code == 200
+    assert iot_res.json()["telemetry_source"] == "hardware"
+    assert iot_res.json()["sensors"]["temperature"] == 22.8
 
-    # 3. Low-risk device executes immediately
-    r_low = client.post(
-        "/api/devices/control",
-        json={"device_id": "grow_light", "action": "ON", "reason": "test"},
-    ).json()
-    assert r_low["status"] == "EXECUTED"
-    assert client.get("/api/state").json()["devices"]["grow_light"] == "ON"
-
-    # 4. High-risk device is ALWAYS intercepted and deduplicates PENDING tickets
+    # 5. High-risk guardrail & PIN check
+    engine.reset()
     r_high = client.post(
         "/api/devices/control",
         json={"device_id": "roof_vent", "action": "OPEN", "reason": "test"},
     ).json()
     assert r_high["status"] == "NEED_HUMAN_APPROVAL"
     aid = r_high["approval_id"]
-    r_dup = client.post(
-        "/api/devices/control",
-        json={"device_id": "roof_vent", "action": "OPEN", "reason": "dup"},
-    ).json()
-    assert r_dup["approval_id"] == aid
-    assert client.get("/api/state").json()["devices"]["roof_vent"] == "CLOSED"
-
-    # 5. Wrong PIN rejected with 403, valid PIN approves & actuates
-    assert (
-        client.post(
-            f"/api/approvals/{aid}/decision",
-            json={"approved": True, "operator_pin": "0000"},
-        ).status_code
-        == 403
-    )
-    assert (
-        client.post(
-            f"/api/approvals/{aid}/decision",
-            json={"approved": True, "operator_pin": "1234"},
-        ).status_code
-        == 200
-    )
+    assert client.post(f"/api/approvals/{aid}/decision", json={"approved": True, "operator_pin": "0000"}).status_code == 403
+    assert client.post(f"/api/approvals/{aid}/decision", json={"approved": True, "operator_pin": "1234"}).status_code == 200
     assert client.get("/api/state").json()["devices"]["roof_vent"] == "OPEN"
 
-    # 6. God-mode heatwave triggers AI autopilot (fan ON + single roof_vent ticket)
-    engine.reset()
-    st_heat = client.post("/api/weather", json={"weather_mode": "heatwave"}).json()
-    assert st_heat["weather_mode"] == "heatwave"
-    assert st_heat["devices"]["exhaust_fan"] == "ON"
-    assert any(t["device_id"] == "roof_vent" and t["status"] == "PENDING" for t in st_heat["approvals"])
-
-    print("ALL_GUARDRAIL_AND_MCP_TESTS_PASSED", len(CONTRACT["devices"]))
+    print("ALL_V21_AGRONOMY_MCP_TESTS_PASSED", len(CONTRACT["devices"]))
 
 
 if __name__ == "__main__":

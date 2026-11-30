@@ -8,23 +8,23 @@
 
 * **建模脚本**：[scripts/build_greenhouse.py](./scripts/build_greenhouse.py)
 * **契约校验脚本**：[scripts/verify_glb.py](./scripts/verify_glb.py)
-* **可编辑源工程（`.blend`）**：[scenes/berrytwin_greenhouse.blend](./scenes/berrytwin_greenhouse.blend)（已同步视口实体着色 `diffuse_color`，打开即可见彩色）
+* **可编辑源工程（`.blend`）**：[scenes/berrytwin_greenhouse.blend](./scenes/berrytwin_greenhouse.blend)
 * **Three.js 运行时产物（`.glb`）**：[../frontend/public/models/berrytwin_greenhouse.glb](../frontend/public/models/berrytwin_greenhouse.glb)
-  * **文件大小**：`2.03 MB`（`2.025 MB`）
-  * **总对象数**：`40` 个
-  * **总三角面数**：`41,448` tris
-* **4 视角验收渲染图**：
-  * [renders/01_exterior_iso.png](./renders/01_exterior_iso.png) — 外观 3/4 视角（含入口智慧门牌、踏步与园林绿化底座）
-  * [renders/02_interior_closeup.png](./renders/02_interior_closeup.png) — 室内过道特写（双层丰满草莓植株、红粉果成熟度层次、白花与双侧垂挂果实）
+  * **文件大小**：`2.38 MB`（`2.382 MB`）
+  * **总对象数**：`46` 个
+  * **总三角面数**：`51,668` tris
+* **5 视角验收渲染图**：
+  * [renders/01_exterior_iso.png](./renders/01_exterior_iso.png) — 外观 3/4 视角（含入口智慧门牌、路灯、气象立杆）
+  * [renders/02_interior_closeup.png](./renders/02_interior_closeup.png) — 室内过道特写（双层丰满草莓植株、红粉果与垂挂果实）
   * [renders/03_demo_active_state.png](./renders/03_demo_active_state.png) — 全设备激活动效预览（紫光补光灯 + 向上掀开 $38^\circ$ 顶窗 + 橙红暖风灯丝 + 绿灯水泵）
-  * [renders/04_top_back_iso.png](./renders/04_top_back_iso.png) — 后视俯瞰（双负压排风扇镂空安装、水肥罐与离心水泵角落）
+  * [renders/04_top_back_iso.png](./renders/04_top_back_iso.png) — 后视俯瞰（双负压排风扇、水肥罐与光伏发电棚）
+  * [renders/05_diorama_overview.png](./renders/05_diorama_overview.png) — 山水村落全景沙盘（远山、S 型溪流与木桥、新农村民居、传统小拱棚对比）
 
 ---
 
 ## 二、造型规格与节点绑定（已通过 GLB 重导验证）
 
-* **温室架构**：双连跨**文洛式尖顶玻璃智能温室**（$8\,\text{m} \times 12\,\text{m}$，屋檐高 $3.20\,\text{m}$，屋脊高 $4.20\,\text{m}$），新增入口智慧门牌（`greenhouse_sign` / `sign_screen`）、室内物联网电控柜（`control_cabinet` / `cabinet_screen`）及外围绿化底座。
-* **栽培系统**：4 排**高架无土栽培槽**（72 株双层叶片草莓、1~2 朵白花、红/粉双成熟度垂挂果实）。
+* **温室与周边沙盘**：中心为双连跨**文洛式尖顶玻璃智能温室**（$8\,\text{m} \times 12\,\text{m}$），外围扩展为 $58\,\text{m} \times 58\,\text{m}$ 真实农业生态沙盘（山脉、溪流、木桥、5 栋民居村落、传统塑料小拱棚、40+ 低面树木、光伏棚与室外气象站）。
 * **5 大可控设备节点、枢轴（Origin）与 Three.js 驱动约定**：
 
 | 设备 ID | 父级节点 | 关键子节点 | 材质名 | Three.js 驱动方式 |
@@ -40,7 +40,7 @@
 ## 三、一键重建与校验命令
 
 ```powershell
-# 重新生成 .blend、导出 .glb 并渲染 4 张验收图
+# 重新生成 .blend、导出 .glb 并渲染 5 张验收图
 & "D:\blender\blender.exe" --background --python "assets_3d\scripts\build_greenhouse.py"
 
 # 校验导出的 .glb 是否 100% 匹配 shared/contract.json
