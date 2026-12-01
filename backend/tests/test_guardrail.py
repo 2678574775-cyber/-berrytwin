@@ -6,7 +6,14 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app.main import CONTRACT, app, compute_vpd_and_dew, engine  # noqa: E402
+from app.main import (  # noqa: E402
+    CONTRACT,
+    app,
+    compute_vpd_and_dew,
+    engine,
+    parse_agentarts_sse,
+    sanitize_agentarts_session_id,
+)
 
 
 def run_all():
@@ -87,6 +94,24 @@ def run_all():
     assert vent_data["actions"][0]["status"] == "NEED_HUMAN_APPROVAL"
     assert vent_data["actions"][0]["approval_id"].startswith("APR-")
     assert client.get("/api/state").json()["devices"]["roof_vent"] == "CLOSED"
+
+    # 7. Huawei Cloud AgentArts SSE parser & session-id sanitizer test
+    assert sanitize_agentarts_session_id("Mobile_H5! #01") == "mobile-h5-01"
+    sample_sse = "\n\n".join(
+        [
+            'data: {"event":"start","createdTime":1}',
+            'data: {"event":"plugin_end","content":{"error_code":0,"result":[{"type":"text","text":"{\\"status\\": \\"NEED_HUMAN_APPROVAL\\", \\"approval_id\\": \\"APR-7205\\", \\"risk_warning\\": \\"严禁寒潮开窗\\"}"}]}}',
+            'data: {"event":"message","content":"已触发"}',
+            'data: {"event":"summary_response","content":"已触发物理护栏，工单 APR-7205 待审批。"}',
+            'data: {"event":"done"}',
+        ]
+    )
+    mock_tickets = [{"approval_id": "APR-7205", "device_id": "roof_vent", "device_label": "顶窗", "action": "OPEN"}]
+    parsed_reply, parsed_actions = parse_agentarts_sse(sample_sse, approvals_lookup=mock_tickets)
+    assert parsed_reply == "已触发物理护栏，工单 APR-7205 待审批。"
+    assert len(parsed_actions) == 1
+    assert parsed_actions[0]["device_id"] == "roof_vent"
+    assert parsed_actions[0]["approval_id"] == "APR-7205"
 
     print("ALL_V21_AGRONOMY_MCP_TESTS_PASSED", len(CONTRACT["devices"]))
 

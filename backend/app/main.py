@@ -12,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import time
 from typing import Any, Dict, List, Optional
 import uuid
@@ -693,30 +694,31 @@ async def fetch_real_open_meteo(region_key: str) -> Dict[str, Any]:
     return info
 
 
-async def dispatch_autopilot(force: bool = False) -> None:
+async def dispatch_autopilot(force: bool = False, allow_external: bool = False) -> None:
     if not engine.ai_autopilot and not force:
         return
 
-    if engine.agentarts_webhook_url:
+    if engine.agentarts_webhook_url and (force or allow_external):
         now = time.monotonic()
-        if force or (now - engine.last_webhook_ts >= 10.0):
+        if force or (now - engine.last_webhook_ts >= 25.0):
             engine.last_webhook_ts = now
-            headers = {"Content-Type": "application/json"}
-            if engine.agentarts_api_token:
-                headers["Authorization"] = f"Bearer {engine.agentarts_api_token}"
-            payload = {
-                "query": "上帝视角或真实气象已更新，请立即调用 get_greenhouse_status 工具查看温湿度、VPD、露点余量、DLI与真实气象预报，按草莓农艺规范自主决策并通过 control_device 执行。",
-                "context": engine.snapshot(),
-            }
+            query = (
+                "上帝视角气象或巡检已触发，请立即调用 get_greenhouse_status 工具查看最新温湿度、VPD、露点余量、DLI与真实气象预报，"
+                "按草莓农艺规范自主决策并通过 control_device 执行（高风险设备被拦截时不要重试，请通知手机审批），"
+                "同时用 post_ai_advisory 将核心研判推送到大屏。"
+            )
             try:
-                async with httpx.AsyncClient(timeout=8.0) as client:
-                    await client.post(engine.agentarts_webhook_url, json=payload, headers=headers)
+                reply_text, _actions = await invoke_agentarts_api(query, session_id="autopilot-godmode")
+                if reply_text:
+                    log = engine.add_log("AgentArts 托管", "info", reply_text[:280])
+                    await manager.broadcast("ai_log", {"log": log})
+                    await manager.broadcast("state_update", engine.snapshot())
                 return
             except Exception as exc:
                 err_log = engine.add_log(
                     "AgentArts 回调",
                     "alert",
-                    f"外部 AgentArts Webhook 调用异常（{exc}），已降级为本地托管策略。",
+                    f"外部 AgentArts 调用异常（{exc}），已降级为本地托管策略。",
                 )
                 await manager.broadcast("ai_log", {"log": err_log})
 
@@ -737,7 +739,7 @@ async def physics_background_loop() -> None:
         tick_idx += 1
         engine.tick_physics()
         if engine.ai_autopilot and tick_idx % 2 == 0:
-            await dispatch_autopilot(force=False)
+            await dispatch_autopilot(force=False, allow_external=False)
         if manager.active:
             await manager.broadcast("state_update", engine.snapshot())
 
@@ -807,6 +809,130 @@ class AgentArtsConfigReq(BaseModel):
 class ChatReq(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     session_id: str = Field(default="mobile-default")
+
+
+def sanitize_agentarts_session_id(session_id: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9-]+", "-", session_id.lower()).strip("-")
+    if not cleaned:
+        return "berrytwin-session"
+    return cleaned[:32].strip("-") or "berrytwin-session"
+
+
+def parse_agentarts_sse(
+    raw_text: str, approvals_lookup: Optional[List[Dict[str, Any]]] = None
+) -> tuple[str, List[Dict[str, Any]]]:
+    """Parse Huawei Cloud AgentArts SSE stream into reply text and MCP action badges."""
+    summary_text = ""
+    message_chunks: List[str] = []
+    actions: List[Dict[str, Any]] = []
+    seen_actions: set[tuple[str, str, str]] = set()
+    tickets = approvals_lookup if approvals_lookup is not None else engine.approvals
+
+    for raw_line in raw_text.splitlines():
+        line = raw_line.strip()
+        if not line.startswith("data:"):
+            continue
+        payload_str = line[5:].strip()
+        if not payload_str or payload_str == "[DONE]":
+            continue
+        try:
+            evt = json.loads(payload_str)
+        except Exception:
+            continue
+        if not isinstance(evt, dict):
+            continue
+
+        ev_type = evt.get("event")
+        if ev_type == "summary_response":
+            c = evt.get("content")
+            if isinstance(c, str) and c.strip():
+                summary_text = c.strip()
+        elif ev_type == "message":
+            c = evt.get("content")
+            if isinstance(c, str) and c:
+                message_chunks.append(c)
+        elif ev_type == "plugin_end":
+            content_obj = evt.get("content")
+            if not isinstance(content_obj, dict):
+                continue
+            res_list = content_obj.get("result")
+            if not isinstance(res_list, list):
+                continue
+            for item in res_list:
+                if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+                    continue
+                try:
+                    tool_res = json.loads(item["text"])
+                except Exception:
+                    continue
+                if not isinstance(tool_res, dict):
+                    continue
+                st = tool_res.get("status")
+                if st not in ("EXECUTED", "NEED_HUMAN_APPROVAL"):
+                    continue
+                approval_id = str(tool_res.get("approval_id") or "")
+                dev_id = str(tool_res.get("device_id") or "")
+                action = str(tool_res.get("action") or "")
+                matched = (
+                    next((t for t in tickets if t.get("approval_id") == approval_id), None)
+                    if approval_id
+                    else None
+                )
+                if matched:
+                    dev_id = dev_id or str(matched.get("device_id") or "")
+                    action = action or str(matched.get("action") or "")
+                dev_spec = CONTRACT["devices"].get(dev_id, {})
+                dev_label = str(
+                    (matched.get("device_label") if matched else "")
+                    or dev_spec.get("label")
+                    or dev_id
+                    or "高风险设备"
+                )
+                dedupe_key = (st, dev_id, approval_id or action)
+                if dedupe_key in seen_actions:
+                    continue
+                seen_actions.add(dedupe_key)
+                badge: Dict[str, Any] = {
+                    "device_id": dev_id,
+                    "device_label": dev_label,
+                    "action": action or "PENDING",
+                    "status": st,
+                }
+                if approval_id:
+                    badge["approval_id"] = approval_id
+                if tool_res.get("risk_warning"):
+                    badge["risk_warning"] = str(tool_res["risk_warning"])
+                actions.append(badge)
+
+    reply = summary_text or "".join(message_chunks).strip()
+    return reply, actions
+
+
+async def invoke_agentarts_api(query: str, session_id: str) -> tuple[str, List[Dict[str, Any]]]:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "text/event-stream, application/json",
+        "x-hw-agentarts-session-id": sanitize_agentarts_session_id(session_id),
+    }
+    if engine.agentarts_api_token:
+        headers["Authorization"] = f"Bearer {engine.agentarts_api_token}"
+
+    transport = httpx.AsyncHTTPTransport(local_address="0.0.0.0")
+    timeout = httpx.Timeout(60.0, connect=10.0)
+    async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
+        resp = await client.post(
+            engine.agentarts_webhook_url,
+            json={"query": query},
+            headers=headers,
+        )
+        resp.raise_for_status()
+        ctype = resp.headers.get("content-type", "").lower()
+        body_text = resp.text
+        if "event-stream" in ctype or "\ndata:" in body_text or body_text.lstrip().startswith("data:"):
+            return parse_agentarts_sse(body_text)
+        if "json" in ctype:
+            return _extract_agentarts_reply(resp.json()), []
+        return body_text.strip(), []
 
 
 def _extract_agentarts_reply(data: Any) -> str:
@@ -1062,7 +1188,7 @@ async def api_set_weather(req: WeatherReq):
     await manager.broadcast("ai_log", {"log": log})
     await manager.broadcast("state_update", engine.snapshot())
     if engine.ai_autopilot:
-        await dispatch_autopilot(force=False)
+        await dispatch_autopilot(force=False, allow_external=True)
     return engine.snapshot()
 
 
@@ -1096,7 +1222,7 @@ async def api_sync_real_weather(req: RealWeatherReq):
     await manager.broadcast("ai_log", {"log": log})
     await manager.broadcast("state_update", engine.snapshot())
     if engine.ai_autopilot:
-        await dispatch_autopilot(force=False)
+        await dispatch_autopilot(force=False, allow_external=True)
     return engine.snapshot()
 
 
@@ -1117,8 +1243,8 @@ async def api_set_autopilot(req: AutopilotReq):
 
 @app.post("/api/ai/trigger")
 async def api_trigger_ai():
-    await dispatch_autopilot(force=True)
-    if not engine.logs or engine.logs[0]["tag"] not in ("AI 托管", "护栏拦截", "MCP 自动"):
+    await dispatch_autopilot(force=True, allow_external=True)
+    if not engine.logs or engine.logs[0]["tag"] not in ("AI 托管", "AgentArts 托管", "护栏拦截", "MCP 自动"):
         ag = engine.compute_agronomy()
         log = engine.add_log(
             "AI 巡检",
@@ -1157,29 +1283,23 @@ async def api_config_agentarts(req: AgentArtsConfigReq):
 async def api_chat(req: ChatReq):
     msg = req.message.strip()
     if engine.agentarts_webhook_url:
-        headers = {"Content-Type": "application/json"}
-        if engine.agentarts_api_token:
-            headers["Authorization"] = f"Bearer {engine.agentarts_api_token}"
-        payload = {
-            "query": msg,
-            "session_id": req.session_id,
-            "context": engine.snapshot(),
-        }
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                resp = await client.post(engine.agentarts_webhook_url, json=payload, headers=headers)
-                resp.raise_for_status()
-                ctype = resp.headers.get("content-type", "")
-                reply_text = _extract_agentarts_reply(resp.json()) if "json" in ctype else resp.text.strip()
-                if reply_text:
-                    return {
-                        "reply": reply_text,
-                        "provider": "agentarts",
-                        "provider_label": "华为云 AgentArts",
-                        "actions": [],
-                        "time": now_hms(),
-                        "snapshot": engine.snapshot(),
-                    }
+            prev_top_id = engine.logs[0]["id"] if engine.logs else ""
+            reply_text, actions = await invoke_agentarts_api(msg, req.session_id)
+            if reply_text:
+                cur_top_id = engine.logs[0]["id"] if engine.logs else ""
+                if cur_top_id == prev_top_id:
+                    log = engine.add_log("AgentArts 对话", "info", f"问：{msg[:40]} ｜ 答：{reply_text[:120]}")
+                    await manager.broadcast("ai_log", {"log": log})
+                    await manager.broadcast("state_update", engine.snapshot())
+                return {
+                    "reply": reply_text,
+                    "provider": "agentarts",
+                    "provider_label": "华为云 AgentArts · DeepSeek-V4.1",
+                    "actions": actions,
+                    "time": now_hms(),
+                    "snapshot": engine.snapshot(),
+                }
         except Exception as exc:
             err_log = engine.add_log(
                 "AgentArts 对话",
