@@ -91,6 +91,79 @@ export interface ChatMessage {
   actions?: ChatActionBadge[];
 }
 
+export interface PesticideLock {
+  active: boolean;
+  disease: string;
+  pesticide: string;
+  interval_days: number;
+  remaining_days: number;
+  applied_at: string;
+  unlock_date: string;
+}
+
+export interface VisualMetrics {
+  green_ratio: number;
+  red_ratio: number;
+  white_on_green_ratio: number;
+  brown_spot_ratio: number;
+  brightness: number;
+  width: number;
+  height: number;
+}
+
+export interface DiagnosisAnalyzeResult {
+  accepted: boolean;
+  disease_suspected: string | null;
+  confidence: number;
+  visual_summary: string;
+  reply: string;
+  questions: string[];
+  provider: string;
+  provider_label: string;
+}
+
+export interface DiagnosisConfirmResult {
+  confirmed: boolean;
+  disease: string;
+  recommended_pesticide: string | null;
+  interval_days: number;
+  reply: string;
+  actions: ChatActionBadge[];
+  provider: string;
+  provider_label: string;
+}
+
+export interface MarketingPost {
+  post_id: string;
+  platform: "xiaohongshu" | "douyin" | "ecommerce";
+  platform_label: string;
+  sale_mode: "spot" | "preorder";
+  requested_sale_mode: "spot" | "preorder";
+  content: string;
+  spot_blocked: boolean;
+  sanitized_words: string[];
+  status: "DRAFT" | "PUBLISHED";
+  created_at: string;
+  published_at: string | null;
+  trace_batch_id: string;
+}
+
+export interface TracePassport {
+  batch_id: string;
+  greenhouse_name: string;
+  growth_stage: GrowthStage;
+  telemetry_source: "simulation" | "hardware";
+  sensors: SensorData;
+  agronomy: AgronomyMetrics;
+  real_weather?: RealWeatherInfo | null;
+  pesticide_lock?: PesticideLock | null;
+  guardrail_blocks_count: number;
+  agentarts_connected: boolean;
+  published_posts: MarketingPost[];
+  trace_verified: boolean;
+  updated_at: string;
+}
+
 export interface GreenhouseSnapshot {
   growth_stage: GrowthStage;
   sensors: SensorData;
@@ -108,6 +181,10 @@ export interface GreenhouseSnapshot {
   hardware_source_id?: string | null;
   ai_autopilot: boolean;
   agentarts_connected?: boolean;
+  publish_webhook_connected?: boolean;
+  pesticide_lock?: PesticideLock | null;
+  trace_batch_id?: string;
+  marketing_posts?: MarketingPost[];
   outdoor_temp: number;
   active_preset: PresetId | null;
   mock_weather_forecast?: string;

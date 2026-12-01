@@ -140,7 +140,10 @@ export class DashboardView {
                   </div>
                 </div>
                 <div class="pop-footer">
-                  <button class="ui-chip ghost full" id="btn-reset">↺ 复位温室至标准稳态</button>
+                  <div class="pop-row">
+                    <a class="ui-chip primary" href="/trace" target="_blank" rel="noopener">🔗 消费者溯源页</a>
+                    <button class="ui-chip ghost" id="btn-reset" style="flex:1">↺ 复位标准稳态</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -310,6 +313,10 @@ export class DashboardView {
                 <span>Bearer Token（可选）</span>
                 <input id="input-agentarts-token" type="password" placeholder="留空表示无须鉴权" />
               </label>
+              <label class="modal-field">
+                <span>3. 社媒 / 社群发布 Webhook（可选，支持飞书/企业微信机器人）</span>
+                <input id="input-publish-webhook" type="text" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." />
+              </label>
               <div id="agentarts-msg" class="modal-msg"></div>
               <div class="modal-actions">
                 <button class="ui-chip primary" id="btn-save-agentarts">保存 AgentArts 桥接</button>
@@ -448,6 +455,7 @@ export class DashboardView {
     const urlInput = this.root.querySelector<HTMLInputElement>("#input-backend-url");
     const aaUrlInput = this.root.querySelector<HTMLInputElement>("#input-agentarts-url");
     const aaTokenInput = this.root.querySelector<HTMLInputElement>("#input-agentarts-token");
+    const pubHookInput = this.root.querySelector<HTMLInputElement>("#input-publish-webhook");
     const modalMsg = this.root.querySelector<HTMLElement>("#modal-msg");
     const aaMsg = this.root.querySelector<HTMLElement>("#agentarts-msg");
 
@@ -460,6 +468,7 @@ export class DashboardView {
       if (cfg && aaUrlInput) {
         aaUrlInput.value = cfg.webhook_url || "";
         if (aaTokenInput) aaTokenInput.value = "";
+        if (pubHookInput) pubHookInput.value = cfg.publish_webhook_url || "";
         if (aaMsg && cfg.connected) {
           aaMsg.textContent = "当前状态：已绑定华为云 AgentArts。";
           aaMsg.className = "modal-msg ok";
@@ -488,7 +497,8 @@ export class DashboardView {
       if (aaMsg) aaMsg.textContent = "正在保存配置...";
       const res = await greenhouseClient.saveAgentArtsConfig(
         aaUrlInput?.value || "",
-        aaTokenInput?.value || ""
+        aaTokenInput?.value || "",
+        pubHookInput?.value || ""
       );
       if (aaMsg) {
         aaMsg.textContent = res.message;

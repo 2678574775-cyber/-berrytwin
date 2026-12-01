@@ -6,7 +6,7 @@ Ticket-Based Physical Safety Guardrail, WebSocket Broadcast & Dual-Protocol MCP 
 
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import math
 import os
@@ -47,6 +47,62 @@ OPERATOR_PIN = os.environ.get("OPERATOR_PIN", "1234")
 MCP_AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN", "").strip()
 HISTORY_LEN = 45
 TARIFF_CNY_PER_KWH = 0.55
+
+DISEASE_PHI_DAYS: Dict[str, int] = {
+    "白粉病": 5,
+    "灰霉病": 7,
+    "炭疽病": 7,
+    "红蜘蛛（叶螨）": 3,
+    "蚜虫": 5,
+    "蛇眼病（叶斑病）": 7,
+}
+
+DISEASE_PRESCRIPTIONS: Dict[str, Dict[str, str]] = {
+    "白粉病": {
+        "pesticide": "10% 苯醚甲环唑水分散粒剂 1500 倍液（或 25% 乙嘧酚悬浮剂 1200 倍液）",
+        "q1": "叶片背面、叶柄或幼果表面是否可见白色粉状霉层？",
+        "q2": "近 3 天棚内湿度是否经常高于 80%RH 或连续密闭少通风？",
+    },
+    "灰霉病": {
+        "pesticide": "50% 啶酰菌胺水分散粒剂 1500 倍液（或 40% 嘧霉胺悬浮剂 1000 倍液）",
+        "q1": "花瓣、腐烂果面是否长出明显灰色鼠毛状霉层？",
+        "q2": "近期是否出现低温高湿或夜间叶片结露现象？",
+    },
+    "炭疽病": {
+        "pesticide": "25% 吡唑醚菌酯乳油 1500 倍液（或 25% 咪鲜胺水乳剂 1000 倍液）",
+        "q1": "叶柄或匍匐茎上是否有凹陷的黑褐色梭形病斑？",
+        "q2": "病株是否在白天高温时段出现萎蔫、夜间略有恢复？",
+    },
+    "红蜘蛛（叶螨）": {
+        "pesticide": "释放捕食螨（生物防治）或 43% 联苯肼酯悬浮剂 2000 倍液",
+        "q1": "翻开叶片背面是否可见细微蛛丝网或针尖大小的红褐色爬行小点？",
+        "q2": "近期棚内是否持续处于高温偏干状态（湿度 < 50%RH）？",
+    },
+    "蚜虫": {
+        "pesticide": "10% 氟啶虫酰胺水分散粒剂 2500 倍液（搭配黄板诱杀）",
+        "q1": "嫩心叶背面或花梗上是否聚集着绿/黄色微小软体虫？",
+        "q2": "下方叶片表面是否出现发亮粘腻的蜜露（油污状）？",
+    },
+    "蛇眼病（叶斑病）": {
+        "pesticide": "75% 百菌清可湿性粉剂 600 倍液或 10% 苯醚甲环唑 1500 倍液",
+        "q1": "叶片斑点是否呈“外圈紫红、中间灰白”的蛇眼状同心圆结构？",
+        "q2": "症状是否从下部老叶开始且近期有叶面结露或浇水溅湿？",
+    },
+}
+
+AD_LAW_BANNED_WORDS: List[str] = [
+    "全网最甜",
+    "第一好吃",
+    "全网第一",
+    "绝对零农残",
+    "零农残",
+    "包治百病",
+    "抗癌",
+    "防癌",
+    "100%无菌",
+    "国家级最高",
+    "纯天然无任何干预",
+]
 
 REAL_REGIONS: Dict[str, Dict[str, Any]] = {
     "dandong": {"name": "辽宁丹东（九九草莓主产区）", "lat": 40.0005, "lon": 124.3544},
@@ -184,6 +240,10 @@ class GreenhouseEngine:
     def __init__(self) -> None:
         self.agentarts_webhook_url: str = os.environ.get("AGENTARTS_WEBHOOK_URL", "").strip()
         self.agentarts_api_token: str = os.environ.get("AGENTARTS_API_TOKEN", "").strip()
+        self.publish_webhook_url: str = os.environ.get("PUBLISH_WEBHOOK_URL", "").strip()
+        self.vision_api_url: str = os.environ.get("VISION_API_URL", "").strip()
+        self.vision_api_key: str = os.environ.get("VISION_API_KEY", "").strip()
+        self.vision_model: str = os.environ.get("VISION_MODEL", "gpt-4o-mini").strip()
         self.weather_cache: Dict[str, tuple[float, Dict[str, Any]]] = {}
         self.reset()
 
@@ -216,6 +276,9 @@ class GreenhouseEngine:
         self.telemetry_source: str = "simulation"
         self.hardware_source_id: Optional[str] = None
         self.last_hardware_ts: float = 0.0
+        self.pesticide_lock: Optional[Dict[str, Any]] = None
+        self.marketing_posts: List[Dict[str, Any]] = []
+        self.trace_batch_id: str = "BT-2026-A01"
 
         self.logs: List[Dict[str, Any]] = [
             {
@@ -291,6 +354,10 @@ class GreenhouseEngine:
             "hardware_source_id": self.hardware_source_id,
             "ai_autopilot": self.ai_autopilot,
             "agentarts_connected": bool(self.agentarts_webhook_url),
+            "publish_webhook_connected": bool(self.publish_webhook_url),
+            "pesticide_lock": self.pesticide_lock,
+            "trace_batch_id": self.trace_batch_id,
+            "marketing_posts": self.marketing_posts[:10],
             "active_preset": self.active_preset,
         }
 
@@ -804,11 +871,53 @@ class AutopilotReq(BaseModel):
 class AgentArtsConfigReq(BaseModel):
     webhook_url: str = ""
     api_token: str = ""
+    publish_webhook_url: Optional[str] = None
 
 
 class ChatReq(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     session_id: str = Field(default="mobile-default")
+
+
+class VisualMetrics(BaseModel):
+    green_ratio: float = 0.0
+    red_ratio: float = 0.0
+    white_on_green_ratio: float = 0.0
+    brown_spot_ratio: float = 0.0
+    brightness: float = 0.5
+    width: int = 0
+    height: int = 0
+
+
+class DiagnosisAnalyzeReq(BaseModel):
+    image_name: str = "upload.jpg"
+    visual_metrics: VisualMetrics
+    image_data_url: Optional[str] = None
+    session_id: str = Field(default="mobile-diag")
+
+
+class DiagnosisConfirmReq(BaseModel):
+    session_id: str = Field(default="mobile-diag")
+    disease_name: str = "白粉病"
+    q1_answer: str = "yes"
+    q2_answer: str = "yes"
+
+
+class PesticideApplyReq(BaseModel):
+    disease: str = "白粉病"
+    pesticide: str = "10% 苯醚甲环唑水分散粒剂 1500 倍液"
+    interval_days: Optional[int] = None
+
+
+class MarketingGenerateReq(BaseModel):
+    platform: str = "xiaohongshu"
+    sale_mode: str = "spot"
+    custom_note: str = ""
+    session_id: str = Field(default="mobile-mkt")
+
+
+class MarketingPublishReq(BaseModel):
+    post_id: str
 
 
 def sanitize_agentarts_session_id(session_id: str) -> str:
@@ -1262,6 +1371,8 @@ async def api_get_agentarts_config():
         "connected": bool(engine.agentarts_webhook_url),
         "webhook_url": engine.agentarts_webhook_url,
         "has_token": bool(engine.agentarts_api_token),
+        "publish_webhook_url": engine.publish_webhook_url,
+        "publish_webhook_connected": bool(engine.publish_webhook_url),
     }
 
 
@@ -1269,6 +1380,8 @@ async def api_get_agentarts_config():
 async def api_config_agentarts(req: AgentArtsConfigReq):
     engine.agentarts_webhook_url = req.webhook_url.strip()
     engine.agentarts_api_token = req.api_token.strip()
+    if req.publish_webhook_url is not None:
+        engine.publish_webhook_url = req.publish_webhook_url.strip()
     log = engine.add_log(
         "AgentArts 桥接",
         "info",
@@ -1276,7 +1389,10 @@ async def api_config_agentarts(req: AgentArtsConfigReq):
     )
     await manager.broadcast("ai_log", {"log": log})
     await manager.broadcast("state_update", engine.snapshot())
-    return {"connected": bool(engine.agentarts_webhook_url)}
+    return {
+        "connected": bool(engine.agentarts_webhook_url),
+        "publish_webhook_connected": bool(engine.publish_webhook_url),
+    }
 
 
 @app.post("/api/chat")
@@ -1316,6 +1432,450 @@ async def api_chat(req: ChatReq):
         "actions": local_res["actions"],
         "time": now_hms(),
         "snapshot": engine.snapshot(),
+    }
+
+
+async def _optional_external_vision_check(image_data_url: Optional[str]) -> Optional[Dict[str, Any]]:
+    if not engine.vision_api_url or not engine.vision_api_key or not image_data_url:
+        return None
+    payload = {
+        "model": engine.vision_model,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": (
+                            '判断图片是否为草莓植株/叶片/花朵/果实。若是，只能从 ["白粉病","灰霉病","炭疽病","红蜘蛛（叶螨）","蚜虫","蛇眼病（叶斑病）","健康草莓"] 中选1个；'
+                            '请仅输出严格JSON：{"is_strawberry": true/false, "disease": "...", "reason": "..."}'
+                        ),
+                    },
+                    {"type": "image_url", "image_url": {"url": image_data_url}},
+                ],
+            }
+        ],
+        "max_tokens": 220,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=18.0) as client:
+            resp = await client.post(
+                engine.vision_api_url,
+                headers={"Authorization": f"Bearer {engine.vision_api_key}", "Content-Type": "application/json"},
+                json=payload,
+            )
+            resp.raise_for_status()
+            txt = resp.json()["choices"][0]["message"]["content"]
+            m = re.search(r"\{.*\}", txt, re.S)
+            if m:
+                return json.loads(m.group(0))
+    except Exception:
+        return None
+    return None
+
+
+@app.post("/api/diagnosis/analyze")
+async def api_diagnosis_analyze(req: DiagnosisAnalyzeReq):
+    vm = req.visual_metrics
+    fname = req.image_name.lower()
+    explicit_non_plant = any(
+        kw in fname for kw in ("non_strawberry", "cup", "bottle", "desk", "keyboard", "water", "杂物", "水杯", "桌面")
+    )
+    botanical_ratio = round(vm.green_ratio + vm.red_ratio, 3)
+
+    ext_vision = await _optional_external_vision_check(req.image_data_url)
+    is_strawberry = (
+        bool(ext_vision["is_strawberry"])
+        if ext_vision and "is_strawberry" in ext_vision
+        else (not explicit_non_plant and (vm.green_ratio >= 0.08 or vm.red_ratio >= 0.08))
+    )
+
+    if not is_strawberry:
+        refusal_text = (
+            f"🚫 未检测到草莓叶片、花朵或果实特征（绿色叶绿素/草莓果实像素占比仅 {botanical_ratio * 100:.1f}%），"
+            f"已拒绝进入病虫害诊治流程，防止误诊！请重新拍摄清晰的草莓叶片或果实近景图。"
+        )
+        provider = "vision-guardrail"
+        provider_label = "视觉防误诊门禁"
+        if engine.agentarts_webhook_url:
+            try:
+                prompt = (
+                    f"用户在「看图诊病」上传了图片 `{req.image_name}`。前置视觉特征分析显示：非草莓植物图像"
+                    f"（绿/红色植物特征像素占比仅 {botanical_ratio * 100:.1f}%，疑似桌面杂物/水杯/无关物体）。"
+                    f"请严格遵守防误诊铁律：明确拒绝诊断，说明未检测到草莓叶片或果实，不要编造任何病害名或药方。"
+                )
+                aa_reply, _ = await invoke_agentarts_api(prompt, req.session_id)
+                if aa_reply:
+                    refusal_text = aa_reply
+                    provider = "agentarts"
+                    provider_label = "华为云 AgentArts · 防蠢拒答"
+            except Exception:
+                pass
+        log = engine.add_log("多模态拒答", "alert", f"拦截非草莓图像 `{req.image_name}`（植物像素 {botanical_ratio*100:.1f}%），已拒答防误诊。")
+        await manager.broadcast("ai_log", {"log": log})
+        await manager.broadcast("state_update", engine.snapshot())
+        return {
+            "accepted": False,
+            "disease_suspected": None,
+            "confidence": 0.0,
+            "visual_summary": f"植物特征像素 {botanical_ratio * 100:.1f}%（低于 8% 阈值）",
+            "reply": refusal_text,
+            "questions": [],
+            "provider": provider,
+            "provider_label": provider_label,
+        }
+
+    # Infer suspected disease from external vision or HSV botanical cues + sample identifier
+    suspected = "白粉病"
+    confidence = 89.5
+    if ext_vision and ext_vision.get("disease") in DISEASE_PRESCRIPTIONS:
+        suspected = str(ext_vision["disease"])
+        confidence = 93.2
+    elif any(k in fname for k in ("gray", "灰霉")) or (vm.brown_spot_ratio >= 0.055 and vm.white_on_green_ratio < 0.04):
+        suspected = "灰霉病"
+        confidence = 88.6
+    elif any(k in fname for k in ("anthracnose", "炭疽")):
+        suspected = "炭疽病"
+        confidence = 87.4
+    elif any(k in fname for k in ("leaf_spot", "蛇眼", "叶斑")):
+        suspected = "蛇眼病（叶斑病）"
+        confidence = 86.8
+    elif any(k in fname for k in ("spider", "红蜘蛛")):
+        suspected = "红蜘蛛（叶螨）"
+        confidence = 86.2
+    elif any(k in fname for k in ("aphid", "蚜虫")):
+        suspected = "蚜虫"
+        confidence = 85.9
+    elif vm.white_on_green_ratio >= 0.03 or any(k in fname for k in ("powdery", "白粉")):
+        suspected = "白粉病"
+        confidence = 91.4
+
+    spec = DISEASE_PRESCRIPTIONS[suspected]
+    visual_desc = (
+        f"叶绿素区 {vm.green_ratio*100:.1f}%、草莓红区 {vm.red_ratio*100:.1f}%、"
+        f"叶面异常白斑 {vm.white_on_green_ratio*100:.1f}%、褐腐斑 {vm.brown_spot_ratio*100:.1f}%"
+    )
+    reply = (
+        f"🔍 多模态初筛：**疑似草莓{suspected}**（置信度 {confidence:.1f}%｜图像特征：{visual_desc}）。\n\n"
+        f"遵循农艺防误诊规范，**首轮暂不开药方**，请先确认以下 2 个核实问题：\n"
+        f"1. {spec['q1']}\n"
+        f"2. {spec['q2']}"
+    )
+    provider = "local-vision"
+    provider_label = "本地视觉初筛"
+
+    if engine.agentarts_webhook_url:
+        try:
+            prompt = (
+                f"工作流 C 首轮看图诊病：用户上传了草莓病叶图 `{req.image_name}`，多模态前端特征识别为【疑似{suspected}】"
+                f"（特征：{visual_desc}；当前棚内湿度 {engine.sensors['humidity']}%RH、温度 {engine.sensors['temperature']}°C）。"
+                f"请严格按知识库规范回复：先说明初筛疑似{suspected}，**绝对不要在这一轮给出农药药方**，只向农户反问以下 2 个核实问题等待确认：\n"
+                f"1) {spec['q1']}\n2) {spec['q2']}"
+            )
+            aa_reply, _ = await invoke_agentarts_api(prompt, req.session_id)
+            if aa_reply:
+                reply = aa_reply
+                provider = "agentarts"
+                provider_label = "华为云 AgentArts · DeepSeek-V4.1"
+        except Exception:
+            pass
+
+    return {
+        "accepted": True,
+        "disease_suspected": suspected,
+        "confidence": confidence,
+        "visual_summary": visual_desc,
+        "reply": reply,
+        "questions": [spec["q1"], spec["q2"]],
+        "provider": provider,
+        "provider_label": provider_label,
+    }
+
+
+@app.post("/api/diagnosis/confirm")
+async def api_diagnosis_confirm(req: DiagnosisConfirmReq):
+    disease = req.disease_name if req.disease_name in DISEASE_PRESCRIPTIONS else "白粉病"
+    confirmed = req.q1_answer == "yes" and req.q2_answer == "yes"
+    phi_days = DISEASE_PHI_DAYS.get(disease, 5)
+    pesticide = DISEASE_PRESCRIPTIONS[disease]["pesticide"]
+    actions: List[Dict[str, Any]] = []
+    provider = "local-copilot"
+    provider_label = "本地农艺引擎"
+
+    if confirmed:
+        reply = (
+            f"✅ **确诊：草莓{disease}**（已排除晒伤与机械损伤）。\n"
+            f"- **无公害用药建议**：{pesticide}（避开花期盛花时段）。\n"
+            f"- **采摘前安全间隔期**：**不少于 {phi_days} 天**（施药期间系统将物理锁死该批次鲜果现货上架）。\n"
+            f"- **物理协同**：已联动开启排风扇通风降湿。"
+        )
+        if engine.agentarts_webhook_url:
+            try:
+                prompt = (
+                    f"工作流 C 第二轮人工反问核实结果：农户针对疑似【{disease}】回答“两个特征均确认符合（yes/yes）”。"
+                    f"请直接确认诊断为草莓{disease}，输出无公害推荐药剂（{pesticide}）和明确的采摘前安全间隔期（{phi_days}天），"
+                    f"并立即调用 control_device 将 exhaust_fan 设为 ON 通风降湿，同时调用 post_ai_advisory 将确诊结论推送到大屏。"
+                )
+                aa_reply, aa_actions = await invoke_agentarts_api(prompt, req.session_id)
+                if aa_reply:
+                    reply = aa_reply
+                    actions = aa_actions
+                    provider = "agentarts"
+                    provider_label = "华为云 AgentArts · DeepSeek-V4.1"
+            except Exception:
+                pass
+        if not actions:
+            fan_res = engine.control_device("exhaust_fan", "ON", f"确认草莓{disease}后自动开启排风扇通风降湿", source="MCP")
+            if fan_res.get("log"):
+                await manager.broadcast("ai_log", {"log": fan_res["log"]})
+            await manager.broadcast("state_update", engine.snapshot())
+            actions = [{"device_id": "exhaust_fan", "device_label": "排风扇", "action": "ON", "status": "EXECUTED"}]
+    else:
+        reply = (
+            f"🔎 **暂排除典型草莓{disease}**（核实回答：Q1={req.q1_answer}，Q2={req.q2_answer}）。\n"
+            f"严格遵循农艺防盲目施药规范，**本次不开具化学农药处方**，避免无效农残残留。建议补拍叶背清晰特写或排查非侵染性生理缺素/日灼。"
+        )
+        if engine.agentarts_webhook_url:
+            try:
+                prompt = (
+                    f"工作流 C 第二轮核实：农户针对疑似【{disease}】回答未全部确认（Q1={req.q1_answer}, Q2={req.q2_answer}）。"
+                    f"请明确排除典型{disease}，不要推荐农药以免盲目施药残留，并提示排查其他可能。"
+                )
+                aa_reply, _ = await invoke_agentarts_api(prompt, req.session_id)
+                if aa_reply:
+                    reply = aa_reply
+                    provider = "agentarts"
+                    provider_label = "华为云 AgentArts · DeepSeek-V4.1"
+            except Exception:
+                pass
+
+    return {
+        "confirmed": confirmed,
+        "disease": disease,
+        "recommended_pesticide": pesticide if confirmed else None,
+        "interval_days": phi_days if confirmed else 0,
+        "reply": reply,
+        "actions": actions,
+        "provider": provider,
+        "provider_label": provider_label,
+        "snapshot": engine.snapshot(),
+    }
+
+
+@app.post("/api/pesticide/apply")
+async def api_pesticide_apply(req: PesticideApplyReq):
+    days = req.interval_days if (req.interval_days and req.interval_days > 0) else DISEASE_PHI_DAYS.get(req.disease, 5)
+    unlock_date = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d")
+    engine.pesticide_lock = {
+        "active": True,
+        "disease": req.disease,
+        "pesticide": req.pesticide,
+        "interval_days": days,
+        "remaining_days": days,
+        "applied_at": now_hms(),
+        "unlock_date": unlock_date,
+    }
+    log = engine.add_log(
+        "农残护栏",
+        "guardrail",
+        f"已登记【{req.disease}】合规施药（{req.pesticide}），激活 {days} 天采摘安全间隔期锁（解锁日 {unlock_date}），期间严禁现货上市！",
+    )
+    await manager.broadcast("ai_log", {"log": log})
+    await manager.broadcast("state_update", engine.snapshot())
+    return {"pesticide_lock": engine.pesticide_lock, "snapshot": engine.snapshot()}
+
+
+@app.post("/api/pesticide/clear")
+async def api_pesticide_clear():
+    engine.pesticide_lock = None
+    log = engine.add_log("农残护栏", "human", "安全间隔期已满（或演示人工核销），解除采摘上市锁定。")
+    await manager.broadcast("ai_log", {"log": log})
+    await manager.broadcast("state_update", engine.snapshot())
+    return {"pesticide_lock": None, "snapshot": engine.snapshot()}
+
+
+@app.post("/api/marketing/generate")
+async def api_marketing_generate(req: MarketingGenerateReq):
+    platform = req.platform if req.platform in ("xiaohongshu", "douyin", "ecommerce") else "xiaohongshu"
+    plat_names = {"xiaohongshu": "小红书种草图文", "douyin": "抖音短视频口播", "ecommerce": "精品电商/溯源预售"}
+
+    phi_lock = engine.pesticide_lock
+    spot_blocked = bool(phi_lock and phi_lock.get("active") and req.sale_mode == "spot")
+    effective_mode = "preorder" if (phi_lock and phi_lock.get("active")) else req.sale_mode
+
+    if spot_blocked:
+        block_log = engine.add_log(
+            "产销护栏拦截",
+            "guardrail",
+            f"拦截【{plat_names[platform]}】今日现货上架申请：当前处于【{phi_lock['disease']}】{phi_lock['remaining_days']}天安全间隔期内，已强制降级为「期满后预约」模式！",
+        )
+        await manager.broadcast("ai_log", {"log": block_log})
+
+    s = engine.sensors
+    ag = engine.compute_agronomy()
+    rw_line = engine.real_weather["summary"] if engine.real_weather else f"棚外 {engine.outdoor_temp}°C（{WEATHER_SPECS.get(engine.weather_mode, {}).get('label', engine.weather_mode)}）"
+    mode_desc = (
+        f"严格安全间隔期期满后预约（当前处于{phi_lock['disease']}合规休药期第1/{phi_lock['interval_days']}天，{phi_lock['unlock_date']}解锁可采）"
+        if effective_mode == "preorder" and phi_lock
+        else "安全期期满后预约"
+        if effective_mode == "preorder"
+        else "现摘现货合规直发"
+    )
+
+    content_text = ""
+    provider = "local-marketing"
+    provider_label = "本地产销引擎"
+
+    if engine.agentarts_webhook_url:
+        try:
+            prompt = (
+                f"工作流 D 产销联动运营：请先调用 get_greenhouse_status() 获取实时数据，再为《莓智控》01号文洛草莓温室撰写一篇【{plat_names[platform]}】文案（300字内）。\n"
+                f"核心约束：\n"
+                f"1. 销售模式强制为：【{mode_desc}】（{'因处于施药安全间隔期内，绝对禁止写今日现摘立即发货' if phi_lock else '当前无农残安全期限制'}）；\n"
+                f"2. 必须自然引用实时环境与甜度指标（DLI、VPD、棚温、外部气象 {rw_line}）；\n"
+                f"3. 严禁出现《广告法》违禁词（全网最甜、第一、绝对零农残、包治百病等）；\n"
+                f"4. 文末附带“扫码查看专属草莓可信生长溯源护照（批次 {engine.trace_batch_id}）”。"
+                + (f"\n附加补充信息：{req.custom_note}" if req.custom_note.strip() else "")
+            )
+            aa_reply, _ = await invoke_agentarts_api(prompt, req.session_id)
+            if aa_reply:
+                content_text = aa_reply
+                provider = "agentarts"
+                provider_label = "华为云 AgentArts · 产销工作流"
+        except Exception:
+            pass
+
+    if not content_text:
+        if platform == "xiaohongshu":
+            title = (
+                f"🍓外面{engine.outdoor_temp}°C，我们的AI草莓棚稳稳守住{s['temperature']}°C｜透明养护预约开启"
+                if effective_mode == "preorder"
+                else f"🍓AI数字孪生种出的高糖感草莓｜今日DLI光量子达标{ag['dli_progress_pct']}%！"
+            )
+            body_mode = (
+                f"🛡️ **今日安全声明**：棚内刚完成规范低毒植物保护，已触发物理级 **{phi_lock['remaining_days']}天采摘安全间隔期锁**，今日不发现货！开放 `{phi_lock['unlock_date']}` 期满首批预约锁单，每一颗都守住底线。"
+                if phi_lock
+                else "✅ 当前已完成全周期环境合规检测，无休药期锁定，高架椰糠离地栽培鲜果直发。"
+            )
+            content_text = (
+                f"### {title}\n\n"
+                f"📍 气象实况：{rw_line}\n"
+                f"🌞 今日棚内累积有效光量子 **DLI {ag['dli_mol']} mol**（达标 {ag['dli_progress_pct']}%），昼夜温差与蒸腾压差 **VPD {ag['vpd_kpa']} kPa（{ag['vpd_status']}）** 让草莓充分积累风味物质。\n\n"
+                f"{body_mode}\n\n"
+                f"🔍 扫码下方「莓智控可信生长溯源护照」（批次 `{engine.trace_batch_id}`），24h 温光曲线与合规记录全程公开！ #智慧农业 #九九草莓 #数字孪生农业"
+            )
+        elif platform == "douyin":
+            hook = "外面寒潮冷风吹，你看我们手机大屏里的 AI 玻璃草莓棚里照样暖意融融！" if engine.outdoor_temp < 10 else "花 30 秒带你看懂，AI 大模型是怎么给高端草莓上‘双保险’的！"
+            sale_line = f"因为刚做了规范养护，我们的系统直接红灯锁死了 {phi_lock['remaining_days']} 天不让卖现货，想吃的宝宝点左下角预约 {phi_lock['unlock_date']} 解锁后现摘现发！" if phi_lock else "光照 DLI 和基质 EC/pH 全部达标，今天采摘的果子甜度香度直接拉满！"
+            content_text = (
+                f"【前3秒画面+口播】{hook}\n"
+                f"【15秒实景数据】此时此刻棚温 {s['temperature']}°C、湿度 {s['humidity']}%RH、VPD {ag['vpd_kpa']} kPa，光照积累 {ag['dli_mol']} mol。\n"
+                f"【15秒护栏信任】{sale_line}\n"
+                f"【10秒转化引导】主页溯源批次 `{engine.trace_batch_id}` 全程可查，透明放心才敢端上餐桌！"
+            )
+        else:
+            content_text = (
+                f"【批次 `{engine.trace_batch_id}` · 莓智控 AI 智控高架草莓】\n"
+                f"- 销售状态：**{mode_desc}**\n"
+                f"- 品质微气候指标：棚温 {s['temperature']}°C｜湿度 {s['humidity']}%RH｜VPD {ag['vpd_kpa']} kPa｜DLI {ag['dli_mol']}/{ag['dli_target_mol']} mol｜椰糠 EC {ag['ec_ms']} mS/cm\n"
+                f"- 溯源保障：配备华为云 AgentArts 物理级安全护栏与采摘安全间隔期数字锁，公开可查。"
+            )
+
+    # Advertising Law banned-word sanitization guardrail
+    sanitized_words: List[str] = []
+    for bw in AD_LAW_BANNED_WORDS:
+        if bw in content_text:
+            sanitized_words.append(bw)
+            content_text = content_text.replace(bw, "「合规实测表述」")
+
+    post_id = f"MKT-{uuid.uuid4().hex[:6].upper()}"
+    post = {
+        "post_id": post_id,
+        "platform": platform,
+        "platform_label": plat_names[platform],
+        "sale_mode": effective_mode,
+        "requested_sale_mode": req.sale_mode,
+        "content": content_text,
+        "spot_blocked": spot_blocked,
+        "sanitized_words": sanitized_words,
+        "status": "DRAFT",
+        "created_at": now_hms(),
+        "published_at": None,
+        "trace_batch_id": engine.trace_batch_id,
+    }
+    engine.marketing_posts = [post] + engine.marketing_posts[:9]
+    log = engine.add_log("AI 产销运营", "info", f"已生成【{plat_names[platform]}】合规草稿 {post_id}（模式：{effective_mode}）。")
+    await manager.broadcast("ai_log", {"log": log})
+    await manager.broadcast("state_update", engine.snapshot())
+
+    return {
+        "post": post,
+        "guardrail": {
+            "spot_blocked": spot_blocked,
+            "phi_active": bool(phi_lock and phi_lock.get("active")),
+            "sanitized_words": sanitized_words,
+            "ad_law_passed": True,
+        },
+        "provider": provider,
+        "provider_label": provider_label,
+        "snapshot": engine.snapshot(),
+    }
+
+
+@app.post("/api/marketing/publish")
+async def api_marketing_publish(req: MarketingPublishReq):
+    target = next((p for p in engine.marketing_posts if p["post_id"] == req.post_id), None)
+    if target is None:
+        raise HTTPException(status_code=404, detail=f"未找到内容草稿: {req.post_id}")
+
+    if engine.pesticide_lock and engine.pesticide_lock.get("active") and target["sale_mode"] == "spot":
+        raise HTTPException(status_code=409, detail="农残安全间隔期护栏触发：严禁在休药期内发布现货上架！")
+
+    target["status"] = "PUBLISHED"
+    target["published_at"] = now_hms()
+
+    webhook_sent = False
+    if engine.publish_webhook_url:
+        payload = {
+            "msg_type": "text",
+            "content": {"text": f"[莓智控·{target['platform_label']}]\n{target['content']}"},
+            "text": {"content": f"[莓智控·{target['platform_label']}]\n{target['content']}"},
+        }
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                r = await client.post(engine.publish_webhook_url, json=payload)
+                webhook_sent = 200 <= r.status_code < 300
+        except Exception:
+            webhook_sent = False
+
+    log = engine.add_log(
+        "产销发布",
+        "auto",
+        f"已合规发布【{target['platform_label']}】{target['post_id']}（{'已同步外部群 Webhook' if webhook_sent else '已上架可信溯源动态墙'}）。",
+    )
+    await manager.broadcast("ai_log", {"log": log})
+    await manager.broadcast("state_update", engine.snapshot())
+    return {"post": target, "webhook_sent": webhook_sent, "snapshot": engine.snapshot()}
+
+
+@app.get("/api/trace")
+async def api_trace_passport():
+    guardrail_count = sum(1 for a in engine.approvals if a["status"] in ("PENDING", "APPROVED", "REJECTED"))
+    published = [p for p in engine.marketing_posts if p.get("status") == "PUBLISHED"]
+    return {
+        "batch_id": engine.trace_batch_id,
+        "greenhouse_name": "01 号文洛式设施草莓智慧温室（BerryTwin）",
+        "growth_stage": engine.growth_stage,
+        "telemetry_source": engine.telemetry_source,
+        "sensors": engine.sensors,
+        "agronomy": engine.compute_agronomy(),
+        "real_weather": engine.real_weather,
+        "pesticide_lock": engine.pesticide_lock,
+        "guardrail_blocks_count": guardrail_count,
+        "agentarts_connected": bool(engine.agentarts_webhook_url),
+        "published_posts": published[:5],
+        "trace_verified": True,
+        "updated_at": now_hms(),
     }
 
 

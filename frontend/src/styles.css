@@ -1742,3 +1742,336 @@ body,
   font-size: 10px;
   margin-left: 2px;
 }
+
+/* ---------------- Upgraded Diagnosis, Marketing & /trace Passport ---------------- */
+.m-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.m-upload-row {
+  flex-wrap: wrap;
+}
+
+.m-sample-btn.warn {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+}
+
+.m-detect-meta {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.m-loading-box {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: 12px;
+  color: #bae6fd;
+}
+
+.m-rx-card.danger {
+  background: rgba(127, 29, 29, 0.28);
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+.m-rx-card.info {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
+.m-btn.lock {
+  background: rgba(251, 191, 36, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+}
+
+.m-inline-link {
+  background: transparent;
+  border: none;
+  color: #fef08a;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: 4px;
+  font-size: 12px;
+}
+
+.m-phi-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.m-phi-banner strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.m-phi-banner small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.m-phi-banner.safe {
+  background: var(--emerald-dim);
+  border: 1px solid rgba(52, 211, 153, 0.38);
+}
+
+.m-phi-banner.locked {
+  background: rgba(127, 29, 29, 0.34);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+}
+
+.m-plat-row {
+  display: flex;
+  gap: 6px;
+}
+
+.m-guard-alert {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.m-guard-pass {
+  font-size: 11px;
+  color: var(--emerald);
+  font-weight: 600;
+}
+
+.m-draft-box {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(8, 11, 17, 0.85);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+/* ---------------- Consumer Traceability Passport (/trace) ---------------- */
+.trace-page {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  background: radial-gradient(circle at top center, #111c29 0%, #070a10 70%);
+  padding: 20px 14px 40px;
+}
+
+.trace-shell {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trace-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+}
+
+.trace-badge-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.trace-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.trace-pill.verified {
+  background: var(--emerald-dim);
+  color: var(--emerald);
+}
+
+.trace-pill.batch {
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+}
+
+.trace-title {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.trace-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.trace-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.trace-hero {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px 18px;
+  border-radius: 16px;
+}
+
+.trace-hero.safe {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.trace-hero.locked {
+  background: rgba(127, 29, 29, 0.34);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+}
+
+.hero-icon {
+  font-size: 28px;
+  flex-shrink: 0;
+}
+
+.hero-content h2 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.hero-content p {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.trace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.trace-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trace-card .tk {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.trace-card .tv {
+  font-size: 15px;
+  color: #fff;
+}
+
+.trace-card .ts {
+  font-size: 11px;
+  color: var(--cyan);
+}
+
+.trace-weather {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: 12.5px;
+  color: #bae6fd;
+}
+
+.trace-feed {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trace-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.trace-sec-head h3 {
+  font-size: 14px;
+}
+
+.trace-post {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(8, 11, 17, 0.72);
+  border: 1px solid var(--border);
+}
+
+.tp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+}
+
+.tp-plat {
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.tp-mode {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.tp-mode.preorder {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+}
+
+.tp-mode.spot {
+  background: var(--emerald-dim);
+  color: var(--emerald);
+}
+
+.tp-time {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.tp-body {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}

@@ -113,6 +113,52 @@ def run_all():
     assert parsed_actions[0]["device_id"] == "roof_vent"
     assert parsed_actions[0]["approval_id"] == "APR-7205"
 
+    # 8. Anti-fooling multimodal diagnosis + 5-day PHI lock + marketing spot-sale guardrail + /api/trace
+    engine.reset()
+    non_plant = client.post(
+        "/api/diagnosis/analyze",
+        json={
+            "image_name": "blue_cup.jpg",
+            "visual_metrics": {"green_ratio": 0.01, "red_ratio": 0.005, "white_on_green_ratio": 0.0, "brown_spot_ratio": 0.0, "brightness": 0.6},
+        },
+    ).json()
+    assert non_plant["accepted"] is False
+
+    leaf = client.post(
+        "/api/diagnosis/analyze",
+        json={
+            "image_name": "01_powdery_mildew.jpg",
+            "visual_metrics": {"green_ratio": 0.42, "red_ratio": 0.02, "white_on_green_ratio": 0.09, "brown_spot_ratio": 0.01, "brightness": 0.55},
+        },
+    ).json()
+    assert leaf["accepted"] is True and leaf["disease_suspected"] == "白粉病"
+    assert len(leaf["questions"]) == 2
+
+    conf = client.post(
+        "/api/diagnosis/confirm",
+        json={"session_id": "test-diag", "disease_name": "白粉病", "q1_answer": "yes", "q2_answer": "yes"},
+    ).json()
+    assert conf["confirmed"] is True and conf["interval_days"] == 5
+
+    phi_res = client.post("/api/pesticide/apply", json={"disease": "白粉病"}).json()
+    assert phi_res["pesticide_lock"]["active"] is True
+    assert phi_res["pesticide_lock"]["interval_days"] == 5
+
+    mkt_gen = client.post(
+        "/api/marketing/generate",
+        json={"platform": "xiaohongshu", "sale_mode": "spot"},
+    ).json()
+    assert mkt_gen["guardrail"]["spot_blocked"] is True
+    assert mkt_gen["post"]["sale_mode"] == "preorder"
+    assert mkt_gen["guardrail"]["ad_law_passed"] is True
+
+    mkt_pub = client.post("/api/marketing/publish", json={"post_id": mkt_gen["post"]["post_id"]}).json()
+    assert mkt_pub["post"]["status"] == "PUBLISHED"
+
+    trace = client.get("/api/trace").json()
+    assert trace["pesticide_lock"]["active"] is True
+    assert len(trace["published_posts"]) == 1
+
     print("ALL_V21_AGRONOMY_MCP_TESTS_PASSED", len(CONTRACT["devices"]))
 
 

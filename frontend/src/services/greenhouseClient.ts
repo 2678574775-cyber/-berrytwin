@@ -5,16 +5,22 @@ import {
   CONTRACT,
   DeviceId,
   DeviceStates,
+  DiagnosisAnalyzeResult,
+  DiagnosisConfirmResult,
   GreenhouseSnapshot,
   GrowthStage,
   LogEntry,
   LogLevel,
+  MarketingPost,
+  PesticideLock,
   PresetId,
   RealRegionKey,
   SensorData,
   SensorHistory,
   SensorKey,
   STAGE_OPTIMAL_RANGES,
+  TracePassport,
+  VisualMetrics,
   WeatherMode,
 } from "../types";
 
@@ -868,6 +874,8 @@ class GreenhouseClient {
     connected: boolean;
     webhook_url: string;
     has_token: boolean;
+    publish_webhook_url?: string;
+    publish_webhook_connected?: boolean;
   } | null> {
     if (this.state.mode !== "live") return null;
     try {
@@ -877,6 +885,8 @@ class GreenhouseClient {
         connected: boolean;
         webhook_url: string;
         has_token: boolean;
+        publish_webhook_url?: string;
+        publish_webhook_connected?: boolean;
       };
     } catch {
       return null;
@@ -885,29 +895,41 @@ class GreenhouseClient {
 
   public async saveAgentArtsConfig(
     webhookUrl: string,
-    apiToken: string
+    apiToken: string,
+    publishWebhookUrl?: string
   ): Promise<{ ok: boolean; connected: boolean; message: string }> {
     if (this.state.mode !== "live") {
       return { ok: false, connected: false, message: "请先连接后端服务再配置华为云 AgentArts。" };
     }
     try {
+      const payload: Record<string, string> = {
+        webhook_url: webhookUrl,
+        api_token: apiToken,
+      };
+      if (publishWebhookUrl !== undefined) {
+        payload.publish_webhook_url = publishWebhookUrl;
+      }
       const res = await fetch(`${this.apiBase()}/api/agentarts/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ webhook_url: webhookUrl, api_token: apiToken }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         return { ok: false, connected: false, message: "保存 AgentArts 配置失败。" };
       }
-      const data = (await res.json()) as { connected: boolean };
-      this.state = { ...this.state, agentarts_connected: data.connected };
+      const data = (await res.json()) as { connected: boolean; publish_webhook_connected?: boolean };
+      this.state = {
+        ...this.state,
+        agentarts_connected: data.connected,
+        publish_webhook_connected: data.publish_webhook_connected,
+      };
       this.notify();
       return {
         ok: true,
         connected: data.connected,
         message: data.connected
           ? "已绑定华为云 AgentArts 对话/托管入口！"
-          : "已清空 AgentArts 绑定，切换回本地智能引擎。",
+          : "已更新配置（当前使用本地智能引擎）。",
       };
     } catch {
       return { ok: false, connected: false, message: "网络异常，保存失败。" };
@@ -1009,6 +1031,292 @@ class GreenhouseClient {
       provider_label: "本地离线仿真",
       actions: [],
       time: nowStr(),
+    };
+  }
+
+  private syncSnapshot(snap?: Partial<GreenhouseSnapshot>): void {
+    if (!snap) return;
+    const nextSensors = snap.sensors ?? this.state.sensors;
+    this.state = {
+      ...this.state,
+      ...snap,
+      sensors: nextSensors,
+      history: pushHistory(this.state.history, nextSensors),
+      mode: "live",
+    };
+    this.notify();
+  }
+
+  public async analyzeDiagnosisImage(
+    imageName: string,
+    visualMetrics: VisualMetrics,
+    sessionId = "mobile-diag",
+    imageDataUrl?: string
+  ): Promise<DiagnosisAnalyzeResult> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/diagnosis/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            image_name: imageName,
+            visual_metrics: visualMetrics,
+            image_data_url: imageDataUrl,
+            session_id: sessionId,
+          }),
+        });
+        if (res.ok) {
+          return (await res.json()) as DiagnosisAnalyzeResult;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    const botanical = visualMetrics.green_ratio + visualMetrics.red_ratio;
+    if (botanical < 0.08) {
+      return {
+        accepted: false,
+        disease_suspected: null,
+        confidence: 0,
+        visual_summary: `植物像素 ${(botanical * 100).toFixed(1)}%`,
+        reply: "🚫 未检测到草莓叶片或果实特征，已拒绝进入诊断流程，请拍摄清晰的草莓病叶近景图。",
+        questions: [],
+        provider: "mock-vision",
+        provider_label: "本地防误诊门禁",
+      };
+    }
+    return {
+      accepted: true,
+      disease_suspected: "白粉病",
+      confidence: 90.5,
+      visual_summary: `叶绿素 ${(visualMetrics.green_ratio * 100).toFixed(1)}%`,
+      reply: "🔍 初筛疑似草莓白粉病，请先核实以下 2 个问题。",
+      questions: [
+        "叶片背面或叶柄是否可见白色粉状霉层？",
+        "近 3 天棚内湿度是否经常高于 80%RH？",
+      ],
+      provider: "mock-vision",
+      provider_label: "本地视觉仿真",
+    };
+  }
+
+  public async confirmDiagnosis(
+    sessionId: string,
+    diseaseName: string,
+    q1Answer: "yes" | "no",
+    q2Answer: "yes" | "no"
+  ): Promise<DiagnosisConfirmResult> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/diagnosis/confirm`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: sessionId,
+            disease_name: diseaseName,
+            q1_answer: q1Answer,
+            q2_answer: q2Answer,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as DiagnosisConfirmResult & { snapshot?: Partial<GreenhouseSnapshot> };
+          this.syncSnapshot(data.snapshot);
+          return data;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    const confirmed = q1Answer === "yes" && q2Answer === "yes";
+    if (confirmed) {
+      await this.requestDeviceControl("exhaust_fan", "ON", `确诊${diseaseName}后通风降湿`, "ai");
+    }
+    return {
+      confirmed,
+      disease: diseaseName,
+      recommended_pesticide: confirmed ? "10% 苯醚甲环唑水分散粒剂 1500 倍液" : null,
+      interval_days: confirmed ? 5 : 0,
+      reply: confirmed
+        ? `✅ 确诊草莓${diseaseName}！建议用 10% 苯醚甲环唑 1500 倍液，采摘前安全间隔期不少于 5 天。`
+        : `🔎 已排除典型${diseaseName}，暂不开药方。`,
+      actions: confirmed
+        ? [{ device_id: "exhaust_fan", device_label: "排风扇", action: "ON", status: "EXECUTED" }]
+        : [],
+      provider: "mock-copilot",
+      provider_label: "本地离线仿真",
+    };
+  }
+
+  public async applyPesticideLock(
+    disease: string,
+    pesticide: string,
+    intervalDays: number
+  ): Promise<{ pesticide_lock: PesticideLock | null }> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/pesticide/apply`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ disease, pesticide, interval_days: intervalDays }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            pesticide_lock: PesticideLock | null;
+            snapshot?: Partial<GreenhouseSnapshot>;
+          };
+          this.syncSnapshot(data.snapshot);
+          return { pesticide_lock: data.pesticide_lock };
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    const lock: PesticideLock = {
+      active: true,
+      disease,
+      pesticide,
+      interval_days: intervalDays,
+      remaining_days: intervalDays,
+      applied_at: nowStr(),
+      unlock_date: "5 天后",
+    };
+    this.state = { ...this.state, pesticide_lock: lock };
+    this.appendLog("农残护栏", "guardrail", `已登记【${disease}】合规施药，激活 ${intervalDays} 天采摘安全间隔期锁！`);
+    return { pesticide_lock: lock };
+  }
+
+  public async clearPesticideLock(): Promise<void> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/pesticide/clear`, { method: "POST" });
+        if (res.ok) {
+          const data = (await res.json()) as { snapshot?: Partial<GreenhouseSnapshot> };
+          this.syncSnapshot(data.snapshot);
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    this.state = { ...this.state, pesticide_lock: null };
+    this.appendLog("农残护栏", "human", "已解除采摘安全间隔期锁定。");
+  }
+
+  public async generateMarketingPost(
+    platform: "xiaohongshu" | "douyin" | "ecommerce",
+    saleMode: "spot" | "preorder",
+    customNote = ""
+  ): Promise<{
+    post: MarketingPost;
+    guardrail: { spot_blocked: boolean; phi_active: boolean; sanitized_words: string[]; ad_law_passed: boolean };
+    provider_label: string;
+  }> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/marketing/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ platform, sale_mode: saleMode, custom_note: customNote }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            post: MarketingPost;
+            guardrail: { spot_blocked: boolean; phi_active: boolean; sanitized_words: string[]; ad_law_passed: boolean };
+            provider_label: string;
+            snapshot?: Partial<GreenhouseSnapshot>;
+          };
+          this.syncSnapshot(data.snapshot);
+          return data;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    const phi = this.state.pesticide_lock;
+    const spotBlocked = Boolean(phi?.active && saleMode === "spot");
+    const effMode: "spot" | "preorder" = phi?.active ? "preorder" : saleMode;
+    const post: MarketingPost = {
+      post_id: `MKT-${Math.floor(1000 + Math.random() * 9000)}`,
+      platform,
+      platform_label: platform === "xiaohongshu" ? "小红书" : platform === "douyin" ? "抖音" : "电商",
+      sale_mode: effMode,
+      requested_sale_mode: saleMode,
+      content: `🍓 今日棚温 ${this.state.sensors.temperature.toFixed(1)}°C · VPD ${this.state.agronomy.vpd_kpa} kPa（${effMode === "preorder" ? "安全期满预约" : "现货直发"}）`,
+      spot_blocked: spotBlocked,
+      sanitized_words: [],
+      status: "DRAFT",
+      created_at: nowStr(),
+      published_at: null,
+      trace_batch_id: this.state.trace_batch_id || "BT-2026-A01",
+    };
+    this.state = {
+      ...this.state,
+      marketing_posts: [post, ...(this.state.marketing_posts || [])].slice(0, 10),
+    };
+    this.persistAndBroadcast(true);
+    return {
+      post,
+      guardrail: { spot_blocked: spotBlocked, phi_active: Boolean(phi?.active), sanitized_words: [], ad_law_passed: true },
+      provider_label: "本地产销仿真",
+    };
+  }
+
+  public async publishMarketingPost(
+    postId: string
+  ): Promise<{ ok: boolean; webhook_sent?: boolean; error?: string; post?: MarketingPost }> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/marketing/publish`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ post_id: postId }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          return { ok: false, error: err.detail || "发布失败" };
+        }
+        const data = (await res.json()) as {
+          post: MarketingPost;
+          webhook_sent: boolean;
+          snapshot?: Partial<GreenhouseSnapshot>;
+        };
+        this.syncSnapshot(data.snapshot);
+        return { ok: true, webhook_sent: data.webhook_sent, post: data.post };
+      } catch {
+        return { ok: false, error: "后端通信失败" };
+      }
+    }
+    const list = (this.state.marketing_posts || []).map((p) =>
+      p.post_id === postId ? { ...p, status: "PUBLISHED" as const, published_at: nowStr() } : p
+    );
+    this.state = { ...this.state, marketing_posts: list };
+    this.appendLog("产销发布", "auto", `已发布内容 ${postId}。`);
+    return { ok: true, webhook_sent: false };
+  }
+
+  public async fetchTracePassport(): Promise<TracePassport | null> {
+    if (this.state.mode === "live") {
+      try {
+        const res = await fetch(`${this.apiBase()}/api/trace`);
+        if (res.ok) return (await res.json()) as TracePassport;
+      } catch {
+        // fallback below
+      }
+    }
+    return {
+      batch_id: this.state.trace_batch_id || "BT-2026-A01",
+      greenhouse_name: "01 号文洛式设施草莓智慧温室（BerryTwin）",
+      growth_stage: this.state.growth_stage,
+      telemetry_source: this.state.telemetry_source,
+      sensors: this.state.sensors,
+      agronomy: this.state.agronomy,
+      real_weather: this.state.real_weather,
+      pesticide_lock: this.state.pesticide_lock,
+      guardrail_blocks_count: this.state.approvals.length,
+      agentarts_connected: Boolean(this.state.agentarts_connected),
+      published_posts: (this.state.marketing_posts || []).filter((p) => p.status === "PUBLISHED"),
+      trace_verified: true,
+      updated_at: nowStr(),
     };
   }
 
