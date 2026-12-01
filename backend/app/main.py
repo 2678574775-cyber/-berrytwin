@@ -240,6 +240,7 @@ class GreenhouseEngine:
     def __init__(self) -> None:
         self.agentarts_webhook_url: str = os.environ.get("AGENTARTS_WEBHOOK_URL", "").strip()
         self.agentarts_api_token: str = os.environ.get("AGENTARTS_API_TOKEN", "").strip()
+        self.last_agentarts_label: str = "华为云 AgentArts · 多智能体总控"
         self.publish_webhook_url: str = os.environ.get("PUBLISH_WEBHOOK_URL", "").strip()
         self.vision_api_url: str = os.environ.get("VISION_API_URL", "").strip()
         self.vision_api_key: str = os.environ.get("VISION_API_KEY", "").strip()
@@ -920,6 +921,22 @@ class MarketingPublishReq(BaseModel):
     post_id: str
 
 
+WORKFLOW_LABELS: List[tuple[tuple[str, ...], str]] = [
+    (("04f84d50", "qixiang", "气象"), "华为云多智能体 · 气象防灾工作流"),
+    (("b25c64f5", "chanxiao", "产销", "guanggao"), "华为云多智能体 · 产销合规工作流"),
+    (("e7da38e6", "zhibao", "植保"), "华为云多智能体 · 多模态植保工作流"),
+    (("f4127553", "shebei", "hulan", "控棚", "护栏"), "华为云多智能体 · 控棚护栏工作流"),
+]
+
+
+def resolve_workflow_label(workflow_id: str = "", workflow_name: str = "") -> str:
+    combined = f"{workflow_id} {workflow_name}".lower()
+    for keys, label in WORKFLOW_LABELS:
+        if any(k in combined for k in keys):
+            return label
+    return "华为云 AgentArts · 多智能体总控"
+
+
 def sanitize_agentarts_session_id(session_id: str) -> str:
     cleaned = re.sub(r"[^a-z0-9-]+", "-", session_id.lower()).strip("-")
     if not cleaned:
@@ -927,11 +944,13 @@ def sanitize_agentarts_session_id(session_id: str) -> str:
     return cleaned[:32].strip("-") or "berrytwin-session"
 
 
-def parse_agentarts_sse(
+def parse_agentarts_sse_ex(
     raw_text: str, approvals_lookup: Optional[List[Dict[str, Any]]] = None
-) -> tuple[str, List[Dict[str, Any]]]:
-    """Parse Huawei Cloud AgentArts SSE stream into reply text and MCP action badges."""
+) -> tuple[str, List[Dict[str, Any]], str]:
+    """Parse Huawei Cloud AgentArts Single-Agent or Multi-Agent SSE stream."""
     summary_text = ""
+    workflow_text = ""
+    workflow_label = "华为云 AgentArts · 多智能体总控"
     message_chunks: List[str] = []
     actions: List[Dict[str, Any]] = []
     seen_actions: set[tuple[str, str, str]] = set()
@@ -952,12 +971,27 @@ def parse_agentarts_sse(
             continue
 
         ev_type = evt.get("event")
-        if ev_type == "summary_response":
+        data_obj = evt.get("data") if isinstance(evt.get("data"), dict) else {}
+
+        if ev_type == "workflow_end":
+            wf_id = str(data_obj.get("workflow_id") or "")
+            wf_name = str(data_obj.get("workflow_name") or "")
+            if wf_id or wf_name:
+                workflow_label = resolve_workflow_label(wf_id, wf_name)
+            ans = data_obj.get("answer") or data_obj.get("content")
+            if isinstance(ans, str) and ans.strip():
+                workflow_text = ans.strip()
+        elif ev_type == "workflow_start":
+            wf_id = str(data_obj.get("workflow_id") or "")
+            wf_name = str(data_obj.get("workflow_name") or "")
+            if wf_id or wf_name:
+                workflow_label = resolve_workflow_label(wf_id, wf_name)
+        elif ev_type == "summary_response":
             c = evt.get("content")
             if isinstance(c, str) and c.strip():
                 summary_text = c.strip()
         elif ev_type == "message":
-            c = evt.get("content")
+            c = evt.get("content") or data_obj.get("content") or data_obj.get("answer")
             if isinstance(c, str) and c:
                 message_chunks.append(c)
         elif ev_type == "plugin_end":
@@ -1013,11 +1047,21 @@ def parse_agentarts_sse(
                     badge["risk_warning"] = str(tool_res["risk_warning"])
                 actions.append(badge)
 
-    reply = summary_text or "".join(message_chunks).strip()
+    reply = workflow_text or summary_text or "".join(message_chunks).strip()
+    return reply, actions, workflow_label
+
+
+def parse_agentarts_sse(
+    raw_text: str, approvals_lookup: Optional[List[Dict[str, Any]]] = None
+) -> tuple[str, List[Dict[str, Any]]]:
+    reply, actions, _label = parse_agentarts_sse_ex(raw_text, approvals_lookup)
     return reply, actions
 
 
 async def invoke_agentarts_api(query: str, session_id: str) -> tuple[str, List[Dict[str, Any]]]:
+    prev_devices = dict(engine.devices)
+    prev_approval_ids = {t.get("approval_id") for t in engine.approvals if t.get("approval_id")}
+
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream, application/json",
@@ -1027,7 +1071,7 @@ async def invoke_agentarts_api(query: str, session_id: str) -> tuple[str, List[D
         headers["Authorization"] = f"Bearer {engine.agentarts_api_token}"
 
     transport = httpx.AsyncHTTPTransport(local_address="0.0.0.0")
-    timeout = httpx.Timeout(60.0, connect=10.0)
+    timeout = httpx.Timeout(75.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
         resp = await client.post(
             engine.agentarts_webhook_url,
@@ -1037,11 +1081,49 @@ async def invoke_agentarts_api(query: str, session_id: str) -> tuple[str, List[D
         resp.raise_for_status()
         ctype = resp.headers.get("content-type", "").lower()
         body_text = resp.text
-        if "event-stream" in ctype or "\ndata:" in body_text or body_text.lstrip().startswith("data:"):
-            return parse_agentarts_sse(body_text)
-        if "json" in ctype:
-            return _extract_agentarts_reply(resp.json()), []
-        return body_text.strip(), []
+
+    actions: List[Dict[str, Any]] = []
+    if "event-stream" in ctype or "\ndata:" in body_text or body_text.lstrip().startswith("data:"):
+        reply, parsed_actions, wf_label = parse_agentarts_sse_ex(body_text)
+        engine.last_agentarts_label = wf_label
+        actions.extend(parsed_actions)
+    elif "json" in ctype:
+        engine.last_agentarts_label = "华为云 AgentArts · 多智能体总控"
+        reply = _extract_agentarts_reply(json.loads(body_text))
+    else:
+        engine.last_agentarts_label = "华为云 AgentArts · 多智能体总控"
+        reply = body_text.strip()
+
+    # Merge any real state/approval changes executed via MCP inside Multi-Agent workflows
+    seen = {(a.get("status"), a.get("device_id"), a.get("approval_id") or a.get("action")) for a in actions}
+    for dev_id, new_st in engine.devices.items():
+        if prev_devices.get(dev_id) != new_st:
+            key = ("EXECUTED", dev_id, new_st)
+            if key not in seen:
+                seen.add(key)
+                spec = CONTRACT["devices"].get(dev_id, {})
+                actions.append({
+                    "device_id": dev_id,
+                    "device_label": spec.get("label", dev_id),
+                    "action": new_st,
+                    "status": "EXECUTED",
+                })
+    for t in engine.approvals:
+        aid = t.get("approval_id")
+        if t.get("status") == "PENDING" and aid and aid not in prev_approval_ids:
+            key = ("NEED_HUMAN_APPROVAL", t.get("device_id"), aid)
+            if key not in seen:
+                seen.add(key)
+                actions.append({
+                    "device_id": t.get("device_id"),
+                    "device_label": t.get("device_label", t.get("device_id")),
+                    "action": t.get("action"),
+                    "status": "NEED_HUMAN_APPROVAL",
+                    "approval_id": aid,
+                    "risk_warning": t.get("risk_warning", ""),
+                })
+
+    return reply, actions
 
 
 def _extract_agentarts_reply(data: Any) -> str:
@@ -1411,7 +1493,7 @@ async def api_chat(req: ChatReq):
                 return {
                     "reply": reply_text,
                     "provider": "agentarts",
-                    "provider_label": "华为云 AgentArts · DeepSeek-V4.1",
+                    "provider_label": engine.last_agentarts_label,
                     "actions": actions,
                     "time": now_hms(),
                     "snapshot": engine.snapshot(),
@@ -1576,7 +1658,7 @@ async def api_diagnosis_analyze(req: DiagnosisAnalyzeReq):
             if aa_reply:
                 reply = aa_reply
                 provider = "agentarts"
-                provider_label = "华为云 AgentArts · DeepSeek-V4.1"
+                provider_label = engine.last_agentarts_label
         except Exception:
             pass
 
@@ -1741,7 +1823,7 @@ async def api_marketing_generate(req: MarketingGenerateReq):
             if aa_reply:
                 content_text = aa_reply
                 provider = "agentarts"
-                provider_label = "华为云 AgentArts · 产销工作流"
+                provider_label = engine.last_agentarts_label
         except Exception:
             pass
 

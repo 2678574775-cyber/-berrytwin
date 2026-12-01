@@ -12,6 +12,7 @@ from app.main import (  # noqa: E402
     compute_vpd_and_dew,
     engine,
     parse_agentarts_sse,
+    parse_agentarts_sse_ex,
     sanitize_agentarts_session_id,
 )
 
@@ -158,6 +159,19 @@ def run_all():
     trace = client.get("/api/trace").json()
     assert trace["pesticide_lock"]["active"] is True
     assert len(trace["published_posts"]) == 1
+
+    # 9. Multi-Agent workflow_end SSE parser & label test
+    multi_sse = "\n\n".join(
+        [
+            'data: {"event":"workflow_start","data":{"workflow_id":"f4127553-9f75-41a0-9cfa-252b376bea8a","workflow_name":"meizhikong_shebei"}}',
+            'data: {"event":"message","data":{"content":"补光灯已"}}',
+            'data: {"event":"workflow_end","data":{"answer":"补光灯已开启 grow_light → ON","workflow_id":"f4127553-9f75-41a0-9cfa-252b376bea8a","workflow_name":"meizhikong_shebei"}}',
+            'data: {"event":"end"}',
+        ]
+    )
+    m_reply, _m_actions, m_label = parse_agentarts_sse_ex(multi_sse)
+    assert m_reply == "补光灯已开启 grow_light → ON"
+    assert "控棚护栏工作流" in m_label
 
     print("ALL_V21_AGRONOMY_MCP_TESTS_PASSED", len(CONTRACT["devices"]))
 

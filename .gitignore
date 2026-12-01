@@ -18,6 +18,7 @@ frontend/.vite/
 .env.*
 !.env.example
 agentarts.md
+agentarts_*feedback*.md
 
 # Blender backups & cache
 *.blend1
