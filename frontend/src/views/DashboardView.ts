@@ -12,24 +12,7 @@ import {
   WeatherMode,
 } from "../types";
 
-type UiTheme = "spacex" | "dji";
-const THEME_KEY = "berrytwin_ui_theme";
-
-function loadSavedTheme(): UiTheme {
-  try {
-    return localStorage.getItem(THEME_KEY) === "dji" ? "dji" : "spacex";
-  } catch {
-    return "spacex";
-  }
-}
-
-function buildSparklineSvg(
-  values: number[],
-  min: number,
-  max: number,
-  ok: boolean,
-  theme: UiTheme
-): string {
+function buildSparklineSvg(values: number[], min: number, max: number, ok: boolean): string {
   const w = 268;
   const h = 22;
   const pts = values.length > 1 ? values : [min, max];
@@ -41,13 +24,7 @@ function buildSparklineSvg(
     const y = h - 2 - ((v - lo) / span) * (h - 4);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
-  const stroke = ok
-    ? theme === "dji"
-      ? "#0070d5"
-      : "#f0f0fa"
-    : theme === "dji"
-    ? "#be4e04"
-    : "#fa8c16";
+  const stroke = ok ? "#0070d5" : "#be4e04";
   return `
     <svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
       <polyline points="${coords.join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter" />
@@ -62,7 +39,6 @@ export class DashboardView {
   private presentationMode = false;
   private labelsVisible = true;
   private popoverOpen = false;
-  private uiTheme: UiTheme = loadSavedTheme();
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -102,7 +78,7 @@ export class DashboardView {
       .join("");
 
     this.root.innerHTML = `
-      <div class="dashboard-layout" id="dash-root" data-theme="${this.uiTheme}">
+      <div class="dashboard-layout" id="dash-root" data-theme="dji">
         <div id="three-host" class="three-canvas-host"></div>
 
         <!-- Top Mission Control Bar (SpaceX Overlay / DJI Header) -->
@@ -177,7 +153,6 @@ export class DashboardView {
             <button class="ui-pill-btn accent" id="btn-ai-inspect">巡检</button>
             <button class="ui-pill-btn active" id="btn-labels-toggle" title="切换 3D 浮标">浮标</button>
             <button class="ui-pill-btn" id="btn-present" title="纯净演示模式">纯净</button>
-            <button class="ui-pill-btn" id="btn-theme-toggle" title="切换 SpaceX 暗色 / DJI 浅色系统">${this.uiTheme.toUpperCase()}</button>
             <button class="ui-pill-btn" id="btn-conn-modal" title="后端与 AgentArts 配置">配置</button>
             <a class="ui-pill-btn link" href="/mobile" target="_blank" rel="noopener">手机端</a>
           </div>
@@ -408,18 +383,6 @@ export class DashboardView {
   private bindEvents(): void {
     window.addEventListener("keydown", this.onKeyDown);
     document.addEventListener("click", this.onDocClick);
-
-    this.root.querySelector("#btn-theme-toggle")?.addEventListener("click", (ev) => {
-      this.uiTheme = this.uiTheme === "spacex" ? "dji" : "spacex";
-      try {
-        localStorage.setItem(THEME_KEY, this.uiTheme);
-      } catch {
-        // ignore
-      }
-      this.root.querySelector("#dash-root")?.setAttribute("data-theme", this.uiTheme);
-      (ev.currentTarget as HTMLButtonElement).textContent = this.uiTheme.toUpperCase();
-      this.updateUI(greenhouseClient.getSnapshot());
-    });
 
     this.root.querySelector("#btn-scene-drawer")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -680,7 +643,7 @@ export class DashboardView {
       if (rangeEl) rangeEl.textContent = `适宜 ${lo}~${hi}`;
       if (dotEl) dotEl.className = `state-dot ${ok ? "ok" : "warn"}`;
       if (sparkEl) {
-        sparkEl.innerHTML = buildSparklineSvg(snap.history[key], lo, hi, ok, this.uiTheme);
+        sparkEl.innerHTML = buildSparklineSvg(snap.history[key], lo, hi, ok);
       }
       if (sliderEl && document.activeElement !== sliderEl) {
         sliderEl.value = String(val);
