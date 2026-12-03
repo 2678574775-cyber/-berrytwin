@@ -120,7 +120,6 @@ function drawSampleCanvasDataUrl(kind: "powdery" | "gray_mold" | "cup"): {
   const ctx = c.getContext("2d")!;
 
   if (kind === "cup") {
-    // Non-strawberry desk + blue water bottle test sample (anti-fooling check)
     ctx.fillStyle = "#334155";
     ctx.fillRect(0, 0, 320, 200);
     ctx.fillStyle = "#1e293b";
@@ -130,36 +129,32 @@ function drawSampleCanvasDataUrl(kind: "powdery" | "gray_mold" | "cup"): {
     ctx.fillStyle = "#38bdf8";
     ctx.fillRect(128, 22, 64, 22);
     ctx.fillStyle = "#e2e8f0";
-    ctx.font = "13px sans-serif";
-    ctx.fillText("桌面蓝色水杯（非草莓测试样本）", 54, 184);
+    ctx.font = "12px sans-serif";
+    ctx.fillText("非草莓测试样本 · 蓝色桌面水杯", 64, 184);
     return { url: c.toDataURL("image/jpeg", 0.9), name: "blue_cup_non_strawberry.jpg" };
   }
 
   if (kind === "gray_mold") {
     ctx.fillStyle = "#142117";
     ctx.fillRect(0, 0, 320, 200);
-    // Green leaves around calyx
     ctx.fillStyle = "#2b6e3f";
     ctx.beginPath();
     ctx.ellipse(95, 70, 56, 30, -0.4, 0, Math.PI * 2);
     ctx.fill();
-    // Red strawberry fruit
     ctx.fillStyle = "#dc2626";
     ctx.beginPath();
     ctx.arc(170, 112, 54, 0, Math.PI * 2);
     ctx.fill();
-    // Brownish-grey mold rot spots
     ctx.fillStyle = "#8c6b53";
     ctx.beginPath();
     ctx.arc(185, 118, 26, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "12px sans-serif";
-    ctx.fillText("实拍采样 · 02_gray_mold.jpg", 14, 24);
+    ctx.fillText("SAMPLE · 02_gray_mold.jpg", 14, 24);
     return { url: c.toDataURL("image/jpeg", 0.9), name: "02_gray_mold.jpg" };
   }
 
-  // Powdery mildew strawberry leaf
   ctx.fillStyle = "#122016";
   ctx.fillRect(0, 0, 320, 200);
   ctx.fillStyle = "#2d7241";
@@ -172,7 +167,6 @@ function drawSampleCanvasDataUrl(kind: "powdery" | "gray_mold" | "cup"): {
   ctx.moveTo(64, 116);
   ctx.quadraticCurveTo(160, 98, 256, 86);
   ctx.stroke();
-  // White powdery patches
   ctx.fillStyle = "rgba(248, 250, 252, 0.86)";
   [
     [130, 88, 22],
@@ -186,7 +180,7 @@ function drawSampleCanvasDataUrl(kind: "powdery" | "gray_mold" | "cup"): {
   });
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "12px sans-serif";
-  ctx.fillText("实拍采样 · 01_powdery_mildew.jpg", 14, 24);
+  ctx.fillText("SAMPLE · 01_powdery_mildew.jpg", 14, 24);
   return { url: c.toDataURL("image/jpeg", 0.9), name: "01_powdery_mildew.jpg" };
 }
 
@@ -195,20 +189,18 @@ export class MobileView {
   private unsub: (() => void) | null = null;
   private activeTab: MobileTab = "chat";
 
-  // Persistent AI chat timeline
   private messages: ChatMessage[] = [
     {
       id: "welcome",
       role: "assistant",
       time: new Date().toLocaleTimeString("zh-CN", { hour12: false }),
-      provider_label: "草莓智控助手 · AgentArts",
+      provider_label: "BERRYTWIN · AGENTARTS",
       content:
-        "您好！我是**莓智控 AI 农艺助手**。\n我已接入华为云 AgentArts，可直接读取实时温湿度、VPD 与结露余量，并调度 3D 大棚设备（高风险设备自动触发安全审批工单）。",
+        "已连接华为云 AgentArts 多智能体中枢。可直接查询当前温室微气候（VPD、露点余量、DLI），或下达设备控制指令——高风险设备将自动触发物理级安全审批工单。",
     },
   ];
   private isSending = false;
 
-  // Interactive Diagnosis state (real anti-fooling + AgentArts 2-turn)
   private diagSessionId = `diag-${Math.random().toString(36).slice(2, 8)}`;
   private previewImgUrl: string | null = null;
   private previewLabel: string | null = null;
@@ -220,7 +212,6 @@ export class MobileView {
   private diagConfirmRes: DiagnosisConfirmResult | null = null;
   private phiFeedback: string | null = null;
 
-  // Interactive Marketing Workshop state
   private mktPlatform: "xiaohongshu" | "douyin" | "ecommerce" = "xiaohongshu";
   private mktSaleMode: "spot" | "preorder" = "spot";
   private mktGenerating = false;
@@ -242,18 +233,18 @@ export class MobileView {
 
   private mountPersistentShell(): void {
     this.root.innerHTML = `
-      <div class="mobile-shell">
+      <div class="mobile-shell dji-light">
         <header class="mobile-header">
           <div class="m-brand">
             <div class="m-brand-top">
-              <span class="m-brand-title">🍓 莓智控 · 农技端</span>
-              <span class="m-aa-chip" id="m-agentarts-chip">本地农艺引擎</span>
+              <span class="m-brand-title">BERRYTWIN · 农技终端</span>
+              <span class="m-aa-chip" id="m-agentarts-chip">LOCAL</span>
             </div>
-            <small id="m-header-sub">现蕾开花期 · 跨端实时同步</small>
+            <small id="m-header-sub">现蕾开花期 · 实时同步中</small>
           </div>
           <div class="m-header-actions">
             <a class="m-pc-btn" href="/trace" target="_blank" rel="noopener">溯源卡</a>
-            <a class="m-pc-btn" href="/">3D 大屏</a>
+            <a class="m-pc-btn primary" href="/">3D 大屏</a>
           </div>
         </header>
 
@@ -265,16 +256,16 @@ export class MobileView {
             </div>
             <div class="m-chat-messages" id="m-chat-messages"></div>
             <div class="m-quick-prompts" id="m-quick-prompts">
-              <button class="m-qprompt" data-prompt="当前棚况与 VPD、结露风险如何？">📊 当前棚况与VPD</button>
-              <button class="m-qprompt" data-prompt="帮我打开补光灯">💡 开启补光灯</button>
-              <button class="m-qprompt" data-prompt="帮我打开顶窗">🪟 申请开顶窗(测护栏)</button>
-              <button class="m-qprompt" data-prompt="帮我排查结露与白粉病风险">🩺 排查病害风险</button>
+              <button class="m-qprompt" data-prompt="当前棚况与 VPD、结露风险如何？">棚况与 VPD</button>
+              <button class="m-qprompt" data-prompt="帮我打开补光灯">开启补光灯</button>
+              <button class="m-qprompt" data-prompt="帮我打开顶窗">申请开顶窗</button>
+              <button class="m-qprompt" data-prompt="帮我排查结露与白粉病风险">排查病害风险</button>
             </div>
             <form class="m-chat-composer" id="m-chat-form">
               <input
                 id="m-chat-input"
                 type="text"
-                placeholder="向 BerryTwin / AgentArts 提问或下达控制指令..."
+                placeholder="输入农艺问题或设备控制指令..."
                 autocomplete="off"
               />
               <button class="m-send-btn" id="m-chat-send" type="submit">发送</button>
@@ -310,13 +301,13 @@ export class MobileView {
         </main>
 
         <nav class="mobile-tabbar">
-          <button class="m-tab active" data-tab="chat">💬 问答</button>
+          <button class="m-tab active" data-tab="chat">问答</button>
           <button class="m-tab" data-tab="approvals">
-            🛡️ 审批 <em class="m-badge hidden" id="m-pending-badge">0</em>
+            审批 <em class="m-badge hidden" id="m-pending-badge">0</em>
           </button>
-          <button class="m-tab" data-tab="diagnosis">📷 诊病</button>
-          <button class="m-tab" data-tab="marketing">📣 运营</button>
-          <button class="m-tab" data-tab="status">📊 棚况</button>
+          <button class="m-tab" data-tab="diagnosis">诊病</button>
+          <button class="m-tab" data-tab="marketing">运营</button>
+          <button class="m-tab" data-tab="status">棚况</button>
         </nav>
       </div>
     `;
@@ -413,7 +404,7 @@ export class MobileView {
         role: "assistant",
         content: "请求暂未完成，请检查网络连接或稍后再试。",
         time: new Date().toLocaleTimeString("zh-CN", { hour12: false }),
-        provider_label: "系统提示",
+        provider_label: "SYSTEM",
       });
     } finally {
       this.isSending = false;
@@ -441,8 +432,8 @@ export class MobileView {
             ? `<div class="m-chat-actions">${m.actions
                 .map((a) =>
                   a.status === "EXECUTED"
-                    ? `<span class="m-act-pill ok">✓ ${a.device_label} → ${a.action}</span>`
-                    : `<button class="m-act-pill guard" type="button" data-jump-approvals="1">🛡️ 拦截工单 ${a.approval_id || ""} · 点此审批 →</button>`
+                    ? `<span class="m-act-pill ok">EXECUTED · ${a.device_label} → ${a.action}</span>`
+                    : `<button class="m-act-pill guard" type="button" data-jump-approvals="1">GUARDRAIL ${a.approval_id || ""} · 前往审批 ›</button>`
                 )
                 .join("")}</div>`
             : "";
@@ -474,19 +465,19 @@ export class MobileView {
   private onSnapshot(snap: GreenhouseSnapshot): void {
     const subEl = this.root.querySelector<HTMLElement>("#m-header-sub");
     if (subEl) {
-      subEl.textContent = `${snap.growth_stage} · ${snap.mode === "live" ? "云端实时联机" : "跨端本地同步"}`;
+      subEl.textContent = `${snap.growth_stage} · ${snap.mode === "live" ? "云端联机" : "本地同步"}`;
     }
 
     const aaChip = this.root.querySelector<HTMLElement>("#m-agentarts-chip");
     if (aaChip) {
-      aaChip.textContent = snap.agentarts_connected ? "AgentArts 已接入" : "本地农艺 · 就绪";
+      aaChip.textContent = snap.agentarts_connected ? "AGENTARTS" : "LOCAL";
       aaChip.className = `m-aa-chip ${snap.agentarts_connected ? "online" : ""}`;
     }
 
     const ctxEl = this.root.querySelector<HTMLElement>("#m-chat-context");
     if (ctxEl && snap.agronomy) {
-      const lockStr = snap.pesticide_lock?.active ? ` · 🛡️ 休药期锁${snap.pesticide_lock.remaining_days}天` : "";
-      ctxEl.textContent = `${snap.growth_stage} · ${snap.sensors.temperature.toFixed(1)}°C · ${snap.sensors.humidity.toFixed(0)}%RH · VPD ${snap.agronomy.vpd_kpa.toFixed(2)}kPa${lockStr}`;
+      const lockStr = snap.pesticide_lock?.active ? ` · 休药期锁定 ${snap.pesticide_lock.remaining_days}天` : "";
+      ctxEl.textContent = `${snap.growth_stage} · ${snap.sensors.temperature.toFixed(1)}°C · ${snap.sensors.humidity.toFixed(0)}%RH · VPD ${snap.agronomy.vpd_kpa.toFixed(2)} kPa${lockStr}`;
     }
 
     const pendingCount = snap.approvals.filter((a) => a.status === "PENDING").length;
@@ -506,8 +497,8 @@ export class MobileView {
         const phi = snap.pesticide_lock;
         lockCard.className = `m-phi-banner ${phi?.active ? "locked" : "safe"}`;
         lockCard.innerHTML = phi?.active
-          ? `<div><strong>🛡️ 安全间隔期锁激活中（${phi.disease} · 剩 ${phi.remaining_days} 天）</strong><small>解锁日 ${phi.unlock_date}｜严禁上架现货，仅允许生成期满预约</small></div><button class="ui-chip" id="m-clear-phi">解除锁</button>`
-          : `<div><strong>✅ 当前无农残安全期限制</strong><small>可合规发布今日现摘现货或溯源预售文案</small></div>`;
+          ? `<div><strong>安全间隔期锁激活（${phi.disease} · 剩 ${phi.remaining_days} 天）</strong><small>解锁日 ${phi.unlock_date} · 物理禁止现货上架</small></div><button class="ui-chip" id="m-clear-phi">解除锁</button>`
+          : `<div><strong>安全间隔期合规 · 允许现摘或预售</strong><small>无有效农药休药期限制</small></div>`;
         lockCard.querySelector("#m-clear-phi")?.addEventListener("click", async () => {
           await greenhouseClient.clearPesticideLock();
           this.renderMarketingContent(greenhouseClient.getSnapshot());
@@ -535,7 +526,7 @@ export class MobileView {
         pending.length === 0
           ? `<div class="m-empty">
               <p>当前暂无被物理护栏拦截的高风险指令。</p>
-              <small>可在 PC 大屏点击「顶窗 / 滴灌 / 暖风机」，或直接在「💬 问答」中输入“打开顶窗”触发护栏审批。</small>
+              <small>可在 3D 大屏申请控制高风险设备，或在「问答」发送“打开顶窗”触发工单。</small>
              </div>`
           : pending
               .map(
@@ -545,15 +536,15 @@ export class MobileView {
                 <span class="t-id">${t.approval_id}</span>
                 <span class="t-time">${t.created_at}</span>
               </div>
-              <div class="t-action">请求操作：<strong>${t.device_label} → ${t.action}</strong></div>
-              <div class="t-warn">⚠️ ${t.risk_warning}</div>
+              <div class="t-action">操作请求：<strong>${t.device_label} → ${t.action}</strong></div>
+              <div class="t-warn">${t.risk_warning}</div>
               <div class="t-meta">
                 棚温 ${t.sensors_snapshot.temperature}°C · 湿度 ${t.sensors_snapshot.humidity}%RH · 土壤 ${t.sensors_snapshot.soil_moisture}%
               </div>
               <div class="t-reason">依据：${t.reason}</div>
               <div class="t-btns">
-                <button class="m-btn reject" data-decide="reject" data-id="${t.approval_id}">✕ 拒绝驳回</button>
-                <button class="m-btn approve" data-decide="approve" data-id="${t.approval_id}">✓ 批准执行</button>
+                <button class="m-btn reject" data-decide="reject" data-id="${t.approval_id}">驳回请求</button>
+                <button class="m-btn approve" data-decide="approve" data-id="${t.approval_id}">批准执行</button>
               </div>
             </div>
           `
@@ -611,7 +602,7 @@ export class MobileView {
         reply: "图像读取失败，请重新选择清晰的 jpg/png 图片。",
         questions: [],
         provider: "error",
-        provider_label: "系统提示",
+        provider_label: "SYSTEM",
       };
     } finally {
       this.diagAnalyzing = false;
@@ -628,17 +619,18 @@ export class MobileView {
 
     container.innerHTML = `
       <div class="m-card">
-        <h3 class="m-title">真多模态防误诊 + 反问核实（工作流 C）</h3>
-        <p class="m-desc">系统先做叶绿素/果实像素防蠢门禁检测，非草莓图像直接拒答；确认草莓后交由华为云 AgentArts 反问 2 题，核实无误才开药并锁定采摘安全间隔期。</p>
+        <div class="dji-tier-eyebrow">WORKFLOW C · MULTIMODAL DIAGNOSIS</div>
+        <h3 class="m-title">多模态防误诊与两轮核实</h3>
+        <p class="m-desc">先提取图像植物光谱占比，非草莓图像直接拒答；确认草莓后交由 AgentArts 提出 2 项核实问题，确认后方输出处方并联动通风。</p>
 
         <div class="m-upload-row">
           <label class="m-upload-btn">
-            📸 拍照 / 相册选图
+            拍照 / 上传图像
             <input id="m-file-input" type="file" accept="image/*" hidden />
           </label>
-          <button class="m-sample-btn" id="m-sample-powdery">🍓 白粉病叶</button>
-          <button class="m-sample-btn" id="m-sample-gray">🍂 灰霉病果</button>
-          <button class="m-sample-btn warn" id="m-sample-cup">🥤 杂物测拒答</button>
+          <button class="m-sample-btn" id="m-sample-powdery">白粉病叶样本</button>
+          <button class="m-sample-btn" id="m-sample-gray">灰霉病果样本</button>
+          <button class="m-sample-btn warn" id="m-sample-cup">杂物拒答样本</button>
         </div>
 
         ${
@@ -649,12 +641,12 @@ export class MobileView {
             <div class="m-detect-meta">${escapeHtml(this.previewLabel || "")} ${ar ? `· ${escapeHtml(ar.visual_summary)}` : ""}</div>
           </div>
         `
-            : `<div class="m-empty">请上传任意照片（支持真实拍照、草莓病叶或水杯杂物图实测防蠢拒答）。</div>`
+            : `<div class="m-empty">请上传实拍图像，或点击上方测试样本验证识别与拒答门禁。</div>`
         }
 
         ${
           this.diagAnalyzing
-            ? `<div class="m-loading-box">⏳ 正在提取图像植物光谱特征并调用华为云 AgentArts 进行首轮审视...</div>`
+            ? `<div class="m-loading-box">正在提取光谱特征并连接华为云 AgentArts 分析...</div>`
             : ""
         }
 
@@ -662,7 +654,7 @@ export class MobileView {
           ar && !ar.accepted
             ? `
           <div class="m-rx-card danger">
-            <div class="rx-title">🚫 防误诊门禁已拒答 · ${escapeHtml(ar.provider_label)}</div>
+            <div class="rx-title">防误诊门禁已拒答 · ${escapeHtml(ar.provider_label)}</div>
             <div class="m-bubble-body">${formatMessageHtml(ar.reply)}</div>
           </div>
         `
@@ -673,7 +665,7 @@ export class MobileView {
           ar && ar.accepted
             ? `
           <div class="m-rx-card info">
-            <div class="rx-title">🔍 ${escapeHtml(ar.provider_label)} · 首轮初筛（疑似${escapeHtml(ar.disease_suspected || "白粉病")}）</div>
+            <div class="rx-title">${escapeHtml(ar.provider_label)} · 初筛疑似 ${escapeHtml(ar.disease_suspected || "白粉病")}</div>
             <div class="m-bubble-body">${formatMessageHtml(ar.reply)}</div>
           </div>
 
@@ -681,21 +673,21 @@ export class MobileView {
             <div class="m-q">
               <div>1. ${escapeHtml(ar.questions[0] || "叶片背面或叶柄是否可见白色粉状霉层？")}</div>
               <div class="q-chips">
-                <button class="q-chip ${this.q1Answer === "yes" ? "sel" : ""}" data-q="1" data-v="yes">✓ 是，符合</button>
-                <button class="q-chip ${this.q1Answer === "no" ? "sel" : ""}" data-q="1" data-v="no">✕ 否，无此特征</button>
+                <button class="q-chip ${this.q1Answer === "yes" ? "sel" : ""}" data-q="1" data-v="yes">是，符合</button>
+                <button class="q-chip ${this.q1Answer === "no" ? "sel" : ""}" data-q="1" data-v="no">否，不符</button>
               </div>
             </div>
             <div class="m-q">
               <div>2. ${escapeHtml(ar.questions[1] || "近 3 天棚内湿度是否持续偏高？")}</div>
               <div class="q-chips">
-                <button class="q-chip ${this.q2Answer === "yes" ? "sel" : ""}" data-q="2" data-v="yes">✓ 是，符合</button>
-                <button class="q-chip ${this.q2Answer === "no" ? "sel" : ""}" data-q="2" data-v="no">✕ 否，不符</button>
+                <button class="q-chip ${this.q2Answer === "yes" ? "sel" : ""}" data-q="2" data-v="yes">是，符合</button>
+                <button class="q-chip ${this.q2Answer === "no" ? "sel" : ""}" data-q="2" data-v="no">否，不符</button>
               </div>
             </div>
             ${
               bothAnswered && !this.diagConfirmRes
                 ? `<button class="m-btn approve full" id="m-submit-confirm" ${this.diagConfirming ? "disabled" : ""}>
-                    ${this.diagConfirming ? "⏳ 正在由 AgentArts 生成最终处方并联动设备..." : "✅ 提交核实回答 → 获取合规处方与联动"}
+                    ${this.diagConfirming ? "正在由 AgentArts 生成处方并联动设备..." : "提交核实回答并生成方案"}
                    </button>`
                 : ""
             }
@@ -709,26 +701,26 @@ export class MobileView {
             ? `
           <div class="m-rx-card ${this.diagConfirmRes.confirmed ? "" : "warn"}">
             <div class="rx-title">
-              ${this.diagConfirmRes.confirmed ? "✅ 确诊处置方案" : "🔎 已排除典型病害（防盲目施药）"} · ${escapeHtml(this.diagConfirmRes.provider_label)}
+              ${this.diagConfirmRes.confirmed ? "确诊处置方案" : "排除典型病害（防盲目施药）"} · ${escapeHtml(this.diagConfirmRes.provider_label)}
             </div>
             <div class="m-bubble-body">${formatMessageHtml(this.diagConfirmRes.reply)}</div>
             ${
               this.diagConfirmRes.actions.length > 0
                 ? `<div class="m-chat-actions">${this.diagConfirmRes.actions
-                    .map((a) => `<span class="m-act-pill ok">✓ 已联动 ${a.device_label} → ${a.action}</span>`)
+                    .map((a) => `<span class="m-act-pill ok">LINKED · ${a.device_label} → ${a.action}</span>`)
                     .join("")}</div>`
                 : ""
             }
             ${
               this.diagConfirmRes.confirmed
                 ? `<button class="m-btn lock full" id="m-apply-phi">
-                    💉 登记本次合规施药（锁死 ${this.diagConfirmRes.interval_days} 天安全间隔期禁止现货）
+                    登记本次合规施药（锁定 ${this.diagConfirmRes.interval_days} 天安全间隔期）
                    </button>`
                 : ""
             }
             ${
               this.phiFeedback
-                ? `<div class="m-ok">${this.phiFeedback} <button class="m-inline-link" id="m-goto-mkt">前往「📣 运营」测试现货拦截 →</button></div>`
+                ? `<div class="m-ok">${this.phiFeedback} <button class="m-inline-link" id="m-goto-mkt">前往运营工坊测拦截 ›</button></div>`
                 : ""
             }
           </div>
@@ -793,7 +785,7 @@ export class MobileView {
         this.diagConfirmRes.recommended_pesticide || "10% 苯醚甲环唑 1500 倍液",
         this.diagConfirmRes.interval_days || 5
       );
-      this.phiFeedback = `🛡️ 已登记【${this.diagConfirmRes.disease}】施药，激活 ${this.diagConfirmRes.interval_days} 天安全间隔期锁！`;
+      this.phiFeedback = `已登记【${this.diagConfirmRes.disease}】施药，激活 ${this.diagConfirmRes.interval_days} 天安全间隔期锁。`;
       this.renderDiagnosisContent();
     });
 
@@ -814,32 +806,35 @@ export class MobileView {
     container.innerHTML = `
       <div class="m-card">
         <div class="t-head" style="margin-bottom:4px">
-          <h3 class="m-title" style="margin:0">产销联动 AI 运营工坊（工作流 D）</h3>
-          <a class="m-pc-btn" href="/trace" target="_blank" rel="noopener">🔗 溯源护照</a>
+          <div>
+            <div class="dji-tier-eyebrow">WORKFLOW D · COMPLIANCE MARKETING</div>
+            <h3 class="m-title" style="margin:0">产销联动 AI 运营工坊</h3>
+          </div>
+          <a class="m-pc-btn" href="/trace" target="_blank" rel="noopener">溯源护照 ›</a>
         </div>
-        <p class="m-desc">读取大棚真实 DLI 光量子与 VPD 驱动小红书/抖音/电商内容生成，受「农残安全间隔期 + 广告法违禁词」双护栏硬约束。</p>
+        <p class="m-desc">读取大棚实时 DLI 与 VPD 生成推广文案，受「安全间隔期禁售现货 + 广告法 Python 代码过滤」双护栏约束。</p>
 
         <div class="m-phi-banner ${phi?.active ? "locked" : "safe"}" id="m-phi-banner">
           ${
             phi?.active
-              ? `<div><strong>🛡️ 安全间隔期锁激活中（${phi.disease} · 剩 ${phi.remaining_days} 天）</strong><small>解锁日 ${phi.unlock_date}｜严禁上架现货，仅允许生成期满预约</small></div><button class="ui-chip" id="m-clear-phi">解除锁</button>`
-              : `<div><strong>✅ 当前无农残安全期限制</strong><small>可合规发布今日现摘现货或溯源预售文案</small></div>`
+              ? `<div><strong>安全间隔期锁激活（${phi.disease} · 剩 ${phi.remaining_days} 天）</strong><small>解锁日 ${phi.unlock_date} · 物理禁止现货上架</small></div><button class="ui-chip" id="m-clear-phi">解除锁</button>`
+              : `<div><strong>安全间隔期合规 · 允许现摘或预售</strong><small>无有效农药休药期限制</small></div>`
           }
         </div>
 
         <div class="m-plat-row">
-          <button class="q-chip ${this.mktPlatform === "xiaohongshu" ? "sel" : ""}" data-plat="xiaohongshu">📕 小红书</button>
-          <button class="q-chip ${this.mktPlatform === "douyin" ? "sel" : ""}" data-plat="douyin">🎵 抖音口播</button>
-          <button class="q-chip ${this.mktPlatform === "ecommerce" ? "sel" : ""}" data-plat="ecommerce">🛒 电商预售</button>
+          <button class="q-chip ${this.mktPlatform === "xiaohongshu" ? "sel" : ""}" data-plat="xiaohongshu">小红书</button>
+          <button class="q-chip ${this.mktPlatform === "douyin" ? "sel" : ""}" data-plat="douyin">抖音口播</button>
+          <button class="q-chip ${this.mktPlatform === "ecommerce" ? "sel" : ""}" data-plat="ecommerce">电商预售</button>
         </div>
 
         <div class="m-plat-row">
-          <button class="q-chip ${this.mktSaleMode === "spot" ? "sel" : ""}" data-salemode="spot">📦 申请今日现摘现货</button>
-          <button class="q-chip ${this.mktSaleMode === "preorder" ? "sel" : ""}" data-salemode="preorder">📅 期满预约模式</button>
+          <button class="q-chip ${this.mktSaleMode === "spot" ? "sel" : ""}" data-salemode="spot">申请今日现货</button>
+          <button class="q-chip ${this.mktSaleMode === "preorder" ? "sel" : ""}" data-salemode="preorder">期满预约模式</button>
         </div>
 
         <button class="m-btn approve full" id="m-gen-mkt" ${this.mktGenerating ? "disabled" : ""}>
-          ${this.mktGenerating ? "⏳ 正在调用 AgentArts 读取棚况并校验双护栏..." : "✨ AgentArts 结合实时棚况生成文案"}
+          ${this.mktGenerating ? "正在调用 AgentArts 读取棚况并校验..." : "结合实时棚况生成合规文案"}
         </button>
       </div>
 
@@ -848,24 +843,24 @@ export class MobileView {
           ? `
         <div class="m-card">
           <div class="t-head">
-            <span class="t-id" style="color:var(--cyan)">${activePost.post_id} · ${activePost.platform_label}</span>
+            <span class="t-id" style="color:var(--dji-blue)">${activePost.post_id} · ${activePost.platform_label}</span>
             <span class="t-status">${escapeHtml(this.mktProviderLabel || "合规草稿")}</span>
           </div>
           ${
             activePost.spot_blocked
-              ? `<div class="m-guard-alert">🛡️ 产销护栏已拦截“今日现货”申请！因处于休药期内，已强制切换为「期满预约」文案。</div>`
+              ? `<div class="m-guard-alert">产销护栏已拦截“今日现货”申请：因处于休药期内，已强制降级为「期满预约」文案。</div>`
               : ""
           }
-          <div class="m-guard-pass">✓ 《广告法》违禁词审查通过${
+          <div class="m-guard-pass">《广告法》违禁词审查通过${
             this.mktSanitizedWords.length > 0
-              ? `（已自动净化 ${this.mktSanitizedWords.length} 处：${this.mktSanitizedWords.join("、")}）`
+              ? `（净化 ${this.mktSanitizedWords.length} 处：${this.mktSanitizedWords.join("、")}）`
               : "（0 违规词）"
           }</div>
           <div class="m-draft-box">${formatMessageHtml(activePost.content)}</div>
           ${
             activePost.status === "DRAFT"
-              ? `<button class="m-btn approve full" id="m-pub-mkt">🚀 审核放行并发布（同步至 /trace 溯源墙）</button>`
-              : `<div class="m-ok">✅ 已发布于 ${activePost.published_at || activePost.created_at}！<a class="m-inline-link" href="/trace" target="_blank" rel="noopener">立即查看消费者溯源页 →</a></div>`
+              ? `<button class="m-btn approve full" id="m-pub-mkt">审核放行并发布至溯源墙</button>`
+              : `<div class="m-ok">已发布于 ${activePost.published_at || activePost.created_at}。<a class="m-inline-link" href="/trace" target="_blank" rel="noopener">查看溯源页 ›</a></div>`
           }
           ${this.mktPublishFeedback ? `<div class="m-ok">${this.mktPublishFeedback}</div>` : ""}
         </div>
@@ -938,10 +933,10 @@ export class MobileView {
       if (res.ok && res.post) {
         this.mktLatestPost = res.post;
         this.mktPublishFeedback = res.webhook_sent
-          ? "✓ 已通过 Webhook 真发至外部社群/平台，并同步溯源墙！"
-          : "✓ 已审核通过并上线至消费者溯源动态墙（/trace）！";
+          ? "已通过 Webhook 推送并同步溯源墙。"
+          : "已审核通过并上线至消费者溯源墙（/trace）。";
       } else {
-        this.mktPublishFeedback = `❌ ${res.error || "发布拦截"}`;
+        this.mktPublishFeedback = res.error || "发布拦截";
       }
       this.renderMarketingContent(greenhouseClient.getSnapshot());
     });
@@ -954,12 +949,13 @@ export class MobileView {
 
     container.innerHTML = `
       <div class="m-card">
-        <h3 class="m-title">热力学与农艺指标（${snap.growth_stage}）</h3>
+        <div class="dji-tier-eyebrow">TELEMETRY · ${snap.growth_stage}</div>
+        <h3 class="m-title">热力学与农艺指标</h3>
         <div class="m-kv-grid">
-          <div class="m-kv"><span>VPD 蒸腾压差</span><strong>${ag.vpd_kpa.toFixed(2)} kPa (${ag.vpd_status})</strong></div>
+          <div class="m-kv"><span>VPD 蒸腾压差</span><strong>${ag.vpd_kpa.toFixed(2)} kPa · ${ag.vpd_status}</strong></div>
           <div class="m-kv"><span>露点 / 结露余量</span><strong>${ag.dew_point_c.toFixed(1)}°C / +${ag.dew_margin_c.toFixed(1)}°C (${ag.condensation_risk})</strong></div>
           <div class="m-kv"><span>DLI 日光量子</span><strong>${ag.dli_mol.toFixed(1)} / ${ag.dli_target_mol} mol</strong></div>
-          <div class="m-kv"><span>EC / pH · 功耗</span><strong>${ag.ec_ms.toFixed(2)} / ${ag.ph.toFixed(1)} · ${ag.power_kw.toFixed(2)}kW</strong></div>
+          <div class="m-kv"><span>EC / pH · 功耗</span><strong>${ag.ec_ms.toFixed(2)} / ${ag.ph.toFixed(1)} · ${ag.power_kw.toFixed(2)} kW</strong></div>
         </div>
       </div>
 

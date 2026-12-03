@@ -1,22 +1,46 @@
+/* ==========================================================================
+   BerryTwin Design System
+   - PC 3D Telemetry Dashboard: spacex/DESIGN.md (default) + dji/DESIGN.md toggle
+   - Mobile H5 & /trace Passport: dji/DESIGN.md
+   Zero gradients, zero blurred-glow clutter, zero left-colored accent bars.
+   ========================================================================== */
+
 :root {
-  --bg: #080b11;
-  --surface: rgba(11, 14, 21, 0.74);
-  --surface-elevated: rgba(16, 20, 29, 0.88);
-  --surface-card: rgba(255, 255, 255, 0.038);
-  --surface-card-hover: rgba(255, 255, 255, 0.068);
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --text: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --muted: #8b98ab;
-  --emerald: #34d399;
-  --emerald-dim: rgba(52, 211, 153, 0.16);
-  --cyan: #38bdf8;
-  --amber: #fbbf24;
-  --danger: #f87171;
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* SpaceX Mission Control Tokens (awesome-design-md/spacex/DESIGN.md) */
+  --sx-black: #000000;
+  --sx-night-soft: #0a0a0a;
+  --sx-white: #ffffff;
+  --sx-mute: #f0f0fa;
+  --sx-hairline: #3a3a3f;
+  --sx-ink-mute: #8a8a93;
+  --sx-ghost-bg: rgba(240, 240, 250, 0.08);
+  --sx-ghost-border: rgba(240, 240, 250, 0.38);
+
+  /* DJI Showroom & Store Tokens (awesome-design-md/dji/DESIGN.md) */
+  --dji-blue: #0070d5;
+  --dji-store-blue: #0060ef;
+  --dji-blue-tint: #deeafd;
+  --dji-link: #1890ff;
+  --dji-tier-orange: #be4e04;
+  --dji-badge-orange: #fa8c16;
+  --dji-error: #f5222d;
+  --dji-canvas: #ffffff;
+  --dji-canvas-soft: #f7f9fa;
+  --dji-panel: #f6f8f9;
+  --dji-fog: #f5f5f5;
+  --dji-announce: #fafafa;
+  --dji-footer: #272727;
+  --dji-footer-link: #b3b3b3;
+  --dji-ink: #262626;
+  --dji-ink-2: #595959;
+  --dji-ink-3: #8c8c8c;
+  --dji-steel: #9fa3a6;
+  --dji-hairline: #f0f0f0;
+  --dji-divider: #e8e8e8;
+  --dji-card-border: #d9d9d9;
+
+  --font-din: "Barlow Condensed", "DIN Alternate", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-dji: "Open Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 * {
@@ -24,12 +48,12 @@
   margin: 0;
   padding: 0;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: rgba(140, 140, 148, 0.35) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
 }
 
 *::-webkit-scrollbar-track {
@@ -37,12 +61,7 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(140, 140, 148, 0.35);
 }
 
 html,
@@ -50,18 +69,53 @@ body,
 #app {
   width: 100%;
   height: 100%;
-  background: var(--bg);
-  color: var(--text);
-  font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  background: var(--sx-black);
+  color: var(--sx-white);
+  font-family: var(--font-dji);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
-/* ---------------- PC 3D Dashboard (ui-moments Minimalist Floating HUD) ---------------- */
+/* ==========================================================================
+   PC 3D MISSION DASHBOARD — SpaceX Default (Monochrome, Condensed, Flat Rules)
+   ========================================================================== */
 .dashboard-layout {
+  --hud-bg: rgba(0, 0, 0, 0.84);
+  --hud-surface: #0a0a0a;
+  --hud-elevated: #000000;
+  --hud-border: #3a3a3f;
+  --hud-border-strong: rgba(240, 240, 250, 0.42);
+  --hud-ink: #ffffff;
+  --hud-ink-2: #f0f0fa;
+  --hud-ink-3: #8a8a93;
+  --hud-pill-bg: transparent;
+  --hud-pill-hover-bg: #ffffff;
+  --hud-pill-hover-ink: #000000;
+  --hud-accent-bg: #ffffff;
+  --hud-accent-ink: #000000;
+  --hud-font-display: var(--font-din);
   position: relative;
   width: 100%;
   height: 100%;
+  color: var(--hud-ink);
+}
+
+/* DJI Architectural Light Theme Override */
+.dashboard-layout[data-theme="dji"] {
+  --hud-bg: rgba(255, 255, 255, 0.94);
+  --hud-surface: #f7f9fa;
+  --hud-elevated: #ffffff;
+  --hud-border: #e8e8e8;
+  --hud-border-strong: #d9d9d9;
+  --hud-ink: #262626;
+  --hud-ink-2: #595959;
+  --hud-ink-3: #8c8c8c;
+  --hud-pill-bg: #ffffff;
+  --hud-pill-hover-bg: #0070d5;
+  --hud-pill-hover-ink: #ffffff;
+  --hud-accent-bg: #0070d5;
+  --hud-accent-ink: #ffffff;
+  --hud-font-display: var(--font-dji);
 }
 
 .three-canvas-host {
@@ -69,67 +123,55 @@ body,
   inset: 0;
 }
 
-/* Single-row Top Island (height 54px, never wraps) */
+/* Single-Row Mission Top Bar */
 .hud-topbar {
   position: absolute;
-  top: 14px;
-  left: 14px;
-  right: 14px;
-  height: 54px;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 52px;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 14px;
-  background: var(--surface);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.34), var(--inner-bevel);
+  padding: 0 20px;
+  background: var(--hud-bg);
+  border-bottom: 1px solid var(--hud-border);
 }
 
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   flex-shrink: 0;
-}
-
-.brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-}
-
-.brand-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
 .brand-title-row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-}
-
-.brand-title {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
+  gap: 8px;
 }
 
 .brand-en {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--muted);
+  font-family: var(--hud-font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--hud-ink);
+}
+
+.brand-sep {
+  color: var(--hud-ink-3);
+  font-size: 13px;
+}
+
+.brand-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.26px;
+  color: var(--hud-ink-2);
 }
 
 .brand-sub-row {
@@ -138,30 +180,27 @@ body,
   gap: 6px;
 }
 
-.status-pill {
+.status-pill,
+.stage-pill {
   font-size: 10px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-}
-
-.status-pill.mock {
-  background: rgba(56, 189, 248, 0.14);
-  color: var(--cyan);
+  font-weight: 700;
+  letter-spacing: 0.96px;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--hud-border);
+  color: var(--hud-ink-2);
 }
 
 .status-pill.live {
-  background: var(--emerald-dim);
-  color: var(--emerald);
+  border-color: var(--hud-ink);
+  color: var(--hud-ink);
 }
 
-.stage-pill {
-  font-size: 10px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-secondary);
+.dashboard-layout[data-theme="dji"] .status-pill.live {
+  background: var(--dji-blue-tint);
+  border-color: var(--dji-blue);
+  color: var(--dji-blue);
 }
 
 .topbar-center {
@@ -174,38 +213,33 @@ body,
 .weather-group {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hud-border);
+  border-radius: 32px;
+  padding: 2px;
+  background: var(--hud-surface);
 }
 
 .w-btn {
-  width: 30px;
-  height: 28px;
-  border-radius: 999px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 32px;
   border: none;
   background: transparent;
+  color: var(--hud-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
   cursor: pointer;
-  font-size: 14px;
-  opacity: 0.65;
-  transition: transform 0.25s var(--spring), background 0.2s var(--ease-out), opacity 0.2s;
+  transition: background 0.16s ease, color 0.16s ease;
 }
 
 .w-btn:hover {
-  opacity: 1;
-  transform: translateY(-1px);
-}
-
-.w-btn:active {
-  transform: scale(0.9);
+  color: var(--hud-ink);
 }
 
 .w-btn.active {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  background: var(--hud-accent-bg);
+  color: var(--hud-accent-ink);
 }
 
 .popover-anchor {
@@ -215,187 +249,164 @@ body,
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
-/* Tactile Pill Buttons & Icon Buttons */
+/* Ghost & Solid Pill Controls (SpaceX 32px Pill / DJI Rounded-Full) */
 .ui-pill-btn,
-.ui-icon-btn,
 .ui-chip {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-  color: var(--text);
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 32px;
+  border: 1px solid var(--hud-border-strong);
+  background: var(--hud-pill-bg);
+  color: var(--hud-ink);
   font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   text-decoration: none;
   white-space: nowrap;
-  transition: transform 0.25s var(--spring), background 0.18s var(--ease-out), border-color 0.18s;
-}
-
-.ui-icon-btn {
-  width: 34px;
-  padding: 0;
-  font-size: 14px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .ui-pill-btn:hover,
-.ui-icon-btn:hover,
 .ui-chip:hover {
-  background: var(--surface-card-hover);
-  border-color: var(--border-strong);
+  background: var(--hud-pill-hover-bg);
+  color: var(--hud-pill-hover-ink);
+  border-color: var(--hud-pill-hover-bg);
 }
 
-.ui-pill-btn:active,
-.ui-icon-btn:active,
-.ui-chip:active {
-  transform: scale(0.95);
-}
-
-.ui-pill-btn.active,
-.ui-icon-btn.active {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.25);
+.ui-pill-btn.active {
+  background: var(--hud-accent-bg);
+  color: var(--hud-accent-ink);
+  border-color: var(--hud-accent-bg);
 }
 
 .ui-pill-btn.accent {
-  background: rgba(52, 211, 153, 0.16);
-  border-color: rgba(52, 211, 153, 0.38);
-  color: #a7f3d0;
+  background: var(--hud-accent-bg);
+  color: var(--hud-accent-ink);
+  border-color: var(--hud-accent-bg);
 }
 
 .ui-pill-btn.accent:hover {
-  background: rgba(52, 211, 153, 0.24);
-}
-
-.ui-pill-btn.link {
-  border-color: rgba(56, 189, 248, 0.35);
-  color: #bae6fd;
+  opacity: 0.86;
 }
 
 .ui-chip {
   height: 32px;
-  border-radius: 10px;
-  font-size: 12px;
+  border-radius: 4px;
+  letter-spacing: 0;
   padding: 0 10px;
 }
 
+.dashboard-layout[data-theme="dji"] .ui-chip {
+  border-radius: 8px;
+}
+
 .ui-chip.primary {
-  background: rgba(52, 211, 153, 0.2);
-  border-color: rgba(52, 211, 153, 0.45);
-  color: #a7f3d0;
+  background: var(--hud-accent-bg);
+  color: var(--hud-accent-ink);
+  border-color: var(--hud-accent-bg);
 }
 
 .ui-chip.warn {
-  border-color: rgba(251, 191, 36, 0.42);
-  color: #fde68a;
+  border-color: var(--dji-badge-orange);
+  color: var(--dji-badge-orange);
+}
+
+.dashboard-layout[data-theme="dji"] .ui-chip.warn {
+  color: var(--dji-tier-orange);
+  border-color: var(--dji-tier-orange);
 }
 
 .ui-chip.ghost {
-  color: var(--muted);
+  color: var(--hud-ink-3);
 }
 
 .ui-chip.full {
   width: 100%;
 }
 
-/* Tactile Spring Switch (ui-moments micro-interaction) */
+/* Monochrome Switch */
 .autopilot-switch {
-  height: 34px;
+  height: 30px;
   padding: 0 11px 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-  color: var(--muted);
+  border-radius: 32px;
+  border: 1px solid var(--hud-border-strong);
+  background: var(--hud-pill-bg);
+  color: var(--hud-ink-3);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  gap: 7px;
+  font-size: 11.5px;
   font-weight: 600;
+  letter-spacing: 0.4px;
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s, transform 0.25s var(--spring);
-}
-
-.autopilot-switch:active {
-  transform: scale(0.95);
 }
 
 .sw-track {
-  width: 30px;
-  height: 18px;
+  width: 26px;
+  height: 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  padding: 2px;
+  border: 1px solid var(--hud-border-strong);
+  padding: 1px;
   display: flex;
   align-items: center;
-  transition: background 0.24s var(--ease-out);
 }
 
 .sw-thumb {
-  width: 14px;
-  height: 14px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: #cbd5e1;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-  transition: transform 0.32s var(--spring), background 0.2s;
+  background: var(--hud-ink-3);
+  transition: transform 0.2s ease, background 0.2s ease;
 }
 
 .autopilot-switch.on {
-  border-color: rgba(52, 211, 153, 0.38);
-  color: var(--text);
+  color: var(--hud-ink);
+  border-color: var(--hud-ink);
 }
 
 .autopilot-switch.on .sw-track {
-  background: rgba(52, 211, 153, 0.82);
+  background: var(--hud-accent-bg);
+  border-color: var(--hud-accent-bg);
 }
 
 .autopilot-switch.on .sw-thumb {
   transform: translateX(12px);
-  background: #ffffff;
+  background: var(--hud-accent-ink);
 }
 
-/* Scene & Real Weather Popover Drawer */
+/* Scene Popover (Flat Crisp Border, Zero Blur/Shadow Clutter) */
 .scene-popover {
   position: absolute;
-  top: 44px;
+  top: 40px;
   left: 50%;
-  transform: translateX(-50%) scale(1);
-  transform-origin: top center;
-  width: 340px;
-  padding: 14px;
-  border-radius: 16px;
-  background: var(--surface-elevated);
-  backdrop-filter: blur(26px) saturate(160%);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55), var(--inner-bevel);
+  transform: translateX(-50%);
+  width: 332px;
+  padding: 16px;
+  border-radius: 4px;
+  background: var(--hud-elevated);
+  border: 1px solid var(--hud-border-strong);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   z-index: 50;
-  animation: popIn 0.26s var(--spring);
+}
+
+.dashboard-layout[data-theme="dji"] .scene-popover {
+  border-radius: 8px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
 }
 
 .scene-popover.hidden {
   display: none;
-}
-
-@keyframes popIn {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-6px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
 }
 
 .pop-section {
@@ -405,9 +416,11 @@ body,
 }
 
 .pop-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.96px;
+  text-transform: uppercase;
+  color: var(--hud-ink-3);
 }
 
 .pop-grid {
@@ -425,28 +438,29 @@ body,
   flex: 1;
   height: 32px;
   padding: 0 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: rgba(8, 11, 17, 0.72);
-  color: var(--text);
+  border-radius: 4px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface);
+  color: var(--hud-ink);
   font-size: 12px;
   font-weight: 600;
   outline: none;
 }
 
 .ui-select option {
-  background: #10141d;
+  background: var(--hud-elevated);
+  color: var(--hud-ink);
 }
 
 .pop-footer {
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  border-top: 1px solid var(--hud-border);
 }
 
-/* Status & Alert Pills */
+/* Status & Guardrail Banners */
 .approval-banner {
   position: absolute;
-  top: 78px;
+  top: 64px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 26;
@@ -454,12 +468,16 @@ body,
   align-items: center;
   gap: 14px;
   padding: 8px 16px;
-  background: rgba(127, 29, 29, 0.88);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(248, 113, 113, 0.5);
-  border-radius: 999px;
+  background: #000000;
+  border: 1px solid var(--dji-error);
+  border-radius: 32px;
   font-size: 12px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+  color: #ffffff;
+}
+
+.dashboard-layout[data-theme="dji"] .approval-banner {
+  background: #ffffff;
+  color: var(--dji-error);
 }
 
 .approval-banner.hidden {
@@ -467,28 +485,31 @@ body,
 }
 
 .banner-action {
-  color: #fef08a;
+  color: var(--dji-badge-orange);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
 }
 
-.model-pill {
-  position: absolute;
-  top: 80px;
-  left: 344px;
-  z-index: 15;
-  padding: 6px 13px;
-  border-radius: 999px;
-  font-size: 12px;
-  background: var(--surface);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border);
-  transition: opacity 0.6s ease;
+.dashboard-layout[data-theme="dji"] .banner-action {
+  color: var(--dji-blue);
 }
 
-.model-pill.ready {
-  color: var(--emerald);
+.model-pill {
+  position: absolute;
+  top: 64px;
+  left: 332px;
+  z-index: 15;
+  padding: 4px 10px;
+  border-radius: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.96px;
+  text-transform: uppercase;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  color: var(--hud-ink-2);
+  transition: opacity 0.5s ease;
 }
 
 .model-pill.fade {
@@ -497,141 +518,154 @@ body,
 }
 
 .model-pill.error {
-  color: var(--danger);
+  border-color: var(--dji-error);
+  color: var(--dji-error);
 }
 
-/* Floating Left & Right Glass Panels (strictly below topbar: top 80px) */
+/* Side HUD Columns — Docked Architectural Strips */
 .hud-panel {
   position: absolute;
-  top: 80px;
-  bottom: 16px;
-  width: 316px;
+  top: 52px;
+  bottom: 0;
+  width: 308px;
   z-index: 18;
-  background: var(--surface);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34), var(--inner-bevel);
-  padding: 13px;
+  background: var(--hud-bg);
+  border-right: 1px solid var(--hud-border);
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   overflow-y: auto;
 }
 
 .left-panel {
-  left: 14px;
+  left: 0;
 }
 
 .right-panel {
-  right: 14px;
-  width: 330px;
+  left: auto;
+  right: 0;
+  width: 320px;
+  border-right: none;
+  border-left: 1px solid var(--hud-border);
 }
 
 .panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.2px;
-  color: var(--text);
+  letter-spacing: 0.96px;
+  text-transform: uppercase;
+  color: var(--hud-ink);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hud-border);
 }
 
 .panel-tag {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  padding: 2px 7px;
+  border: 1px solid var(--hud-border);
+  border-radius: 2px;
+  color: var(--hud-ink-3);
 }
 
 .panel-tag.ok {
-  background: var(--emerald-dim);
-  color: var(--emerald);
+  border-color: var(--dji-blue);
+  color: var(--dji-blue);
 }
 
 .panel-tag.danger {
-  background: rgba(248, 113, 113, 0.2);
-  color: #fca5a5;
+  border-color: var(--dji-error);
+  color: var(--dji-error);
 }
 
-/* Agronomy KPIs */
+/* Agronomy 2x2 Hairline Grid (Zero nested rounded boxes) */
 .agronomy-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface);
 }
 
 .agro-card {
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  border: 1px solid var(--border);
+  padding: 9px 10px;
+  border-right: 1px solid var(--hud-border);
+  border-bottom: 1px solid var(--hud-border);
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
+.agro-card:nth-child(2n) {
+  border-right: none;
+}
+
+.agro-card:nth-child(n + 3) {
+  border-bottom: none;
+}
+
 .agro-k {
   font-size: 10px;
-  color: var(--muted);
+  color: var(--hud-ink-3);
 }
 
 .agro-v {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #ffffff;
+  font-family: var(--hud-font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--hud-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .agro-s {
   font-size: 10px;
-  color: var(--cyan);
+  color: var(--hud-ink-2);
 }
 
 .agro-s.ok {
-  color: var(--emerald);
+  color: var(--hud-ink-2);
+}
+
+.dashboard-layout[data-theme="dji"] .agro-s.ok {
+  color: var(--dji-blue);
 }
 
 .agro-s.warn {
-  color: var(--amber);
+  color: var(--dji-badge-orange);
   font-weight: 700;
 }
 
 .real-weather-banner {
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  padding: 8px 10px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface);
   font-size: 11px;
   line-height: 1.45;
-  color: #bae6fd;
+  color: var(--hud-ink-2);
 }
 
 .real-weather-banner.hidden {
   display: none;
 }
 
-/* Sensor Cards & Range Sliders */
+/* Flat Rule-Separated Sensor Rows (Zero nested box grids) */
 .sensor-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .sensor-card {
-  padding: 9px 11px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  border: 1px solid var(--border);
-  transition: background 0.18s var(--ease-out);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--hud-border);
 }
 
-.sensor-card:hover {
-  background: var(--surface-card-hover);
+.sensor-card:last-child {
+  border-bottom: none;
 }
 
 .sensor-row {
@@ -642,52 +676,57 @@ body,
 
 .sensor-label {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--hud-ink-2);
 }
 
 .sensor-value strong {
-  font-size: 15.5px;
-  color: #fff;
+  font-family: var(--hud-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--hud-ink);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4px;
 }
 
 .sensor-value small {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--hud-ink-3);
 }
 
 .sensor-range-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 2px 0 5px;
+  margin: 1px 0 4px;
 }
 
 .range-hint {
   font-size: 10.5px;
-  color: var(--muted);
+  color: var(--hud-ink-3);
 }
 
 .state-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
 }
 
 .state-dot.ok {
-  background: var(--emerald);
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+  background: var(--hud-ink);
+}
+
+.dashboard-layout[data-theme="dji"] .state-dot.ok {
+  background: var(--dji-blue);
 }
 
 .state-dot.warn {
-  background: var(--amber);
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+  background: var(--dji-badge-orange);
 }
 
 .sparkline-box {
   width: 100%;
-  height: 26px;
-  margin-bottom: 5px;
+  height: 22px;
+  margin-bottom: 4px;
 }
 
 .sparkline-svg {
@@ -700,9 +739,8 @@ body,
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  height: 2px;
+  background: var(--hud-border);
   outline: none;
   cursor: pointer;
 }
@@ -710,21 +748,15 @@ body,
 .fault-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 13px;
-  height: 13px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: #e2e8f0;
-  border: 2px solid #0f172a;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  transition: transform 0.2s var(--spring), background 0.2s;
+  background: var(--hud-ink);
+  border: none;
+  cursor: pointer;
 }
 
-.fault-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.18);
-  background: #ffffff;
-}
-
-/* Device Control Cards */
+/* Actuators */
 .device-section {
   display: flex;
   flex-direction: column;
@@ -732,95 +764,103 @@ body,
 }
 
 .section-caption {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.section-caption.low {
-  color: var(--emerald);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--hud-ink-3);
 }
 
 .section-caption.high {
-  color: var(--amber);
+  color: var(--dji-badge-orange);
+}
+
+.dashboard-layout[data-theme="dji"] .section-caption.high {
+  color: var(--dji-tier-orange);
 }
 
 .device-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  gap: 6px;
 }
 
 .device-card {
-  padding: 9px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  border: 1px solid var(--border);
-  transition: border-color 0.2s, background 0.2s;
+  padding: 8px 9px;
+  border-radius: 4px;
+  background: var(--hud-surface);
+  border: 1px solid var(--hud-border);
+}
+
+.dashboard-layout[data-theme="dji"] .device-card {
+  border-radius: 8px;
 }
 
 .device-card.is-active {
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(52, 211, 153, 0.06);
+  border-color: var(--hud-ink);
+}
+
+.dashboard-layout[data-theme="dji"] .device-card.is-active {
+  border-color: var(--dji-blue);
 }
 
 .device-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 7px;
+  margin-bottom: 6px;
 }
 
 .device-name {
   font-size: 12px;
   font-weight: 600;
+  color: var(--hud-ink);
 }
 
 .device-state-badge {
   font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--muted);
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--hud-ink-3);
 }
 
 .device-state-badge.active {
-  background: var(--emerald-dim);
-  color: #a7f3d0;
+  color: var(--hud-ink);
+}
+
+.dashboard-layout[data-theme="dji"] .device-state-badge.active {
+  color: var(--dji-blue);
 }
 
 .device-actions {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 
 .dev-btn {
   flex: 1;
-  padding: 5px 4px;
-  font-size: 11px;
+  padding: 4px 2px;
+  font-size: 10.5px;
   font-weight: 600;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text);
+  border-radius: 32px;
+  border: 1px solid var(--hud-border);
+  background: transparent;
+  color: var(--hud-ink-2);
   cursor: pointer;
-  transition: transform 0.22s var(--spring), background 0.16s, border-color 0.16s;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .dev-btn:hover {
-  background: rgba(255, 255, 255, 0.11);
-  border-color: var(--border-strong);
-}
-
-.dev-btn:active {
-  transform: scale(0.94);
+  background: var(--hud-accent-bg);
+  color: var(--hud-accent-ink);
+  border-color: var(--hud-accent-bg);
 }
 
 .high-risk .dev-btn {
-  border-color: rgba(251, 191, 36, 0.28);
+  border-color: rgba(250, 140, 22, 0.45);
 }
 
-/* AI Logs */
+/* Decision Log (Strict Rule-Divided Rows — NO left-colored AI border bars) */
 .log-header {
   margin-top: 2px;
 }
@@ -831,49 +871,43 @@ body,
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .log-item {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--surface-card);
-  border-left: 2.5px solid var(--cyan);
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--hud-border);
   font-size: 11px;
-}
-
-.log-item.auto {
-  border-left-color: var(--emerald);
-}
-
-.log-item.guardrail,
-.log-item.alert {
-  border-left-color: var(--danger);
-  background: rgba(127, 29, 29, 0.22);
-}
-
-.log-item.human {
-  border-left-color: var(--amber);
 }
 
 .log-meta {
   display: flex;
   justify-content: space-between;
-  color: var(--muted);
+  color: var(--hud-ink-3);
   margin-bottom: 2px;
 }
 
 .log-tag {
   font-weight: 700;
-  color: #f8fafc;
+  font-size: 10.5px;
+  letter-spacing: 0.4px;
+  color: var(--hud-ink);
+}
+
+.log-item.guardrail .log-tag,
+.log-item.alert .log-tag {
+  color: var(--dji-error);
+}
+
+.log-item.human .log-tag {
+  color: var(--dji-badge-orange);
 }
 
 .log-msg {
   line-height: 1.45;
-  color: var(--text-secondary);
+  color: var(--hud-ink-2);
 }
 
-/* Floating Camera Pill Bar */
+/* Bottom Ghost Camera Pill Bar */
 .camera-bar {
   position: absolute;
   bottom: 18px;
@@ -882,39 +916,33 @@ body,
   z-index: 18;
   display: flex;
   gap: 4px;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--surface);
-  backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), var(--inner-bevel);
+  padding: 4px;
+  border-radius: 32px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border-strong);
 }
 
 .cam-btn {
-  padding: 7px 14px;
-  border-radius: 999px;
+  padding: 6px 14px;
+  border-radius: 32px;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--hud-ink-3);
   font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.4px;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.25s var(--spring), background 0.2s, color 0.2s;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .cam-btn:hover {
-  color: #ffffff;
-}
-
-.cam-btn:active {
-  transform: scale(0.95);
+  color: var(--hud-ink);
 }
 
 .cam-btn.active {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  background: var(--hud-accent-bg);
+  color: var(--hud-accent-ink);
 }
 
 /* Presentation Mode */
@@ -927,11 +955,10 @@ body,
   z-index: 26;
   align-items: center;
   gap: 12px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: var(--surface);
-  backdrop-filter: blur(18px);
-  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 32px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border-strong);
   font-size: 12px;
   font-weight: 600;
 }
@@ -949,39 +976,38 @@ body,
   top: 62px;
 }
 
-/* 3D Floating Telemetry Anchors (CSS2DRenderer) */
+/* 3D CSS2D Floating Telemetry Badges (SpaceX Spec Tags) */
 .css3d-badge {
-  padding: 6px 11px;
-  border-radius: 11px;
-  background: rgba(9, 12, 18, 0.8);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #f8fafc;
+  padding: 5px 9px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.84);
+  border: 1px solid rgba(240, 240, 250, 0.38);
+  color: #ffffff;
   font-size: 11px;
   line-height: 1.35;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
   white-space: nowrap;
 }
 
 .css3d-badge .b-title {
-  color: var(--cyan);
+  font-family: var(--font-din);
+  color: #f0f0fa;
   font-weight: 700;
   font-size: 10px;
+  letter-spacing: 0.96px;
 }
 
 .css3d-badge.vent.open {
-  border-color: rgba(52, 211, 153, 0.65);
-  color: #a7f3d0;
+  border-color: #ffffff;
 }
 
 .css3d-badge.vent.alert {
-  background: rgba(127, 29, 29, 0.92);
-  border-color: #f87171;
-  color: #fef08a;
+  background: #000000;
+  border-color: var(--dji-error);
+  color: #fca5a5;
   font-weight: 700;
 }
 
-/* Backend & AgentArts Config Modal */
+/* Config Modal */
 .modal-backdrop {
   position: absolute;
   inset: 0;
@@ -989,8 +1015,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 8, 14, 0.68);
-  backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.72);
 }
 
 .modal-backdrop.hidden {
@@ -1001,25 +1026,13 @@ body,
   width: 470px;
   max-width: calc(100% - 28px);
   padding: 20px;
-  border-radius: 18px;
-  background: #101520;
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), var(--inner-bevel);
+  border-radius: 8px;
+  background: var(--hud-elevated);
+  border: 1px solid var(--hud-border-strong);
+  color: var(--hud-ink);
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: popInCard 0.25s var(--spring);
-}
-
-@keyframes popInCard {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 .modal-head {
@@ -1030,17 +1043,17 @@ body,
 
 .modal-head h3 {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .modal-close {
   width: 28px;
   height: 28px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: none;
-  color: var(--muted);
-  font-size: 14px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--hud-border);
+  color: var(--hud-ink-3);
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -1052,62 +1065,61 @@ body,
 
 .modal-sec-title {
   font-size: 13px;
-  font-weight: 700;
-  color: var(--text);
+  font-weight: 600;
 }
 
 .modal-divider {
   height: 1px;
-  background: var(--border);
+  background: var(--hud-border);
 }
 
 .modal-desc {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--hud-ink-3);
   line-height: 1.5;
 }
 
 .modal-desc code {
-  background: rgba(255, 255, 255, 0.08);
-  padding: 1px 5px;
-  border-radius: 5px;
-  color: var(--cyan);
+  border: 1px solid var(--hud-border);
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: var(--hud-ink);
 }
 
 .modal-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   font-size: 11.5px;
-  color: var(--muted);
+  color: var(--hud-ink-3);
 }
 
 .modal-field input {
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: rgba(8, 11, 17, 0.9);
-  color: #fff;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface);
+  color: var(--hud-ink);
   font-size: 13px;
   outline: none;
 }
 
 .modal-field input:focus {
-  border-color: var(--cyan);
+  border-color: var(--dji-blue);
 }
 
 .modal-msg {
   font-size: 12px;
   min-height: 16px;
-  color: var(--muted);
+  color: var(--hud-ink-3);
 }
 
 .modal-msg.ok {
-  color: var(--emerald);
+  color: var(--dji-blue);
 }
 
 .modal-msg.err {
-  color: var(--danger);
+  color: var(--dji-error);
 }
 
 .modal-actions {
@@ -1116,14 +1128,21 @@ body,
   gap: 8px;
 }
 
-/* ---------------- Mobile H5 (/mobile) — ui-moments + AI Q&A ---------------- */
-.mobile-shell {
+/* ==========================================================================
+   MOBILE H5 (/mobile) — DJI Store & Engineering Hardware Design System
+   Stark white canvas (#ffffff), #f7f9fa panels, #0070d5 blue pills, #be4e04 tier eyebrows
+   ========================================================================== */
+.mobile-shell.dji-light {
   max-width: 560px;
   margin: 0 auto;
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(circle at top center, #111927 0%, #080b11 65%);
+  background: var(--dji-canvas);
+  color: var(--dji-ink);
+  font-family: var(--font-dji);
+  border-left: 1px solid var(--dji-divider);
+  border-right: 1px solid var(--dji-divider);
 }
 
 .mobile-header {
@@ -1131,9 +1150,8 @@ body,
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: rgba(11, 14, 21, 0.84);
-  backdrop-filter: blur(20px);
-  border-bottom: 1px solid var(--border);
+  background: var(--dji-canvas);
+  border-bottom: 1px solid var(--dji-divider);
 }
 
 .m-brand {
@@ -1149,38 +1167,52 @@ body,
 }
 
 .m-brand-title {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 15px;
+  letter-spacing: -0.3px;
+  color: var(--dji-ink);
 }
 
 .m-aa-chip {
   font-size: 10px;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(56, 189, 248, 0.14);
-  color: #7dd3fc;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--dji-fog);
+  color: var(--dji-ink-2);
 }
 
 .m-aa-chip.online {
-  background: var(--emerald-dim);
-  color: var(--emerald);
+  background: var(--dji-store-blue);
+  color: #ffffff;
 }
 
 .m-brand small {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--dji-ink-3);
+}
+
+.m-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .m-pc-btn {
   font-size: 12px;
-  font-weight: 600;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-  color: var(--text);
+  font-weight: 400;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--dji-card-border);
+  background: var(--dji-canvas);
+  color: var(--dji-ink);
   text-decoration: none;
+}
+
+.m-pc-btn.primary {
+  background: var(--dji-blue);
+  border-color: var(--dji-blue);
+  color: #ffffff;
 }
 
 .mobile-body {
@@ -1189,6 +1221,7 @@ body,
   position: relative;
   display: flex;
   flex-direction: column;
+  background: var(--dji-canvas-soft);
 }
 
 .m-tab-pane {
@@ -1205,18 +1238,17 @@ body,
 }
 
 #tab-chat.active {
-  padding: 10px 12px 12px;
+  padding: 0;
   overflow: hidden;
-  gap: 8px;
+  background: var(--dji-canvas);
 }
 
 .m-chat-context {
-  padding: 7px 12px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  border: 1px solid var(--border);
-  font-size: 11.5px;
-  color: var(--text-secondary);
+  padding: 8px 14px;
+  background: var(--dji-announce);
+  border-bottom: 1px solid var(--dji-hairline);
+  font-size: 12px;
+  color: var(--dji-ink-2);
   text-align: center;
   flex-shrink: 0;
 }
@@ -1228,12 +1260,11 @@ body,
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 2px;
+  padding: 14px;
 }
 
 .m-bubble-row {
   display: flex;
-  animation: msgIn 0.26s var(--spring);
 }
 
 .m-bubble-row.user {
@@ -1244,37 +1275,24 @@ body,
   justify-content: flex-start;
 }
 
-@keyframes msgIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 .m-bubble {
-  max-width: 88%;
-  padding: 10px 13px;
-  border-radius: 16px;
-  font-size: 13px;
-  line-height: 1.55;
-  border: 1px solid var(--border);
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.24px;
 }
 
 .m-bubble.assistant {
-  background: rgba(20, 26, 37, 0.88);
-  border-bottom-left-radius: 5px;
-  color: var(--text);
+  background: var(--dji-canvas-soft);
+  border: 1px solid var(--dji-divider);
+  color: var(--dji-ink);
 }
 
 .m-bubble.user {
-  background: rgba(52, 211, 153, 0.18);
-  border-color: rgba(52, 211, 153, 0.34);
-  border-bottom-right-radius: 5px;
-  color: #ecfdf5;
+  background: var(--dji-blue);
+  color: #ffffff;
 }
 
 .m-bubble-head {
@@ -1282,20 +1300,21 @@ body,
   justify-content: space-between;
   gap: 10px;
   font-size: 10px;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--dji-ink-3);
   margin-bottom: 4px;
 }
 
 .m-bubble-head.user {
   justify-content: flex-end;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .m-bubble-body code {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.06);
   padding: 1px 5px;
-  border-radius: 5px;
-  font-size: 11.5px;
-  color: #a7f3d0;
+  border-radius: 4px;
+  font-size: 12px;
 }
 
 .m-chat-actions {
@@ -1306,23 +1325,22 @@ body,
 }
 
 .m-act-pill {
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: 5px 10px;
+  border-radius: 9999px;
   font-size: 11px;
   font-weight: 600;
-  border: 1px solid transparent;
+  border: none;
 }
 
 .m-act-pill.ok {
-  background: var(--emerald-dim);
-  color: #a7f3d0;
-  border-color: rgba(52, 211, 153, 0.35);
+  background: var(--dji-blue-tint);
+  color: var(--dji-store-blue);
 }
 
 .m-act-pill.guard {
-  background: rgba(248, 113, 113, 0.18);
-  color: #fecaca;
-  border-color: rgba(248, 113, 113, 0.45);
+  background: #fff1f0;
+  color: var(--dji-error);
+  border: 1px solid var(--dji-error);
   cursor: pointer;
 }
 
@@ -1336,7 +1354,7 @@ body,
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--dji-ink-3);
   animation: pulseDot 1.1s infinite ease-in-out;
 }
 
@@ -1351,12 +1369,10 @@ body,
   0%,
   80%,
   100% {
-    opacity: 0.3;
-    transform: scale(0.8);
+    opacity: 0.35;
   }
   40% {
     opacity: 1;
-    transform: scale(1.15);
   }
 }
 
@@ -1364,162 +1380,177 @@ body,
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding: 2px 0;
+  padding: 8px 12px;
+  background: var(--dji-canvas);
+  border-top: 1px solid var(--dji-hairline);
   flex-shrink: 0;
 }
 
 .m-qprompt {
-  padding: 6px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--dji-card-border);
+  background: var(--dji-canvas);
+  color: var(--dji-ink-2);
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.22s var(--spring), background 0.18s;
-}
-
-.m-qprompt:active {
-  transform: scale(0.95);
 }
 
 .m-qprompt:hover {
-  background: var(--surface-card-hover);
-  color: #fff;
+  border-color: var(--dji-blue);
+  color: var(--dji-blue);
 }
 
 .m-chat-composer {
   display: flex;
   gap: 8px;
-  padding: 6px;
-  border-radius: 999px;
-  background: rgba(17, 22, 32, 0.92);
-  border: 1px solid var(--border-strong);
+  padding: 10px 12px;
+  background: var(--dji-canvas);
+  border-top: 1px solid var(--dji-divider);
   flex-shrink: 0;
 }
 
 .m-chat-composer input {
   flex: 1;
-  background: transparent;
-  border: none;
-  padding: 6px 10px;
-  color: #fff;
-  font-size: 13px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--dji-card-border);
+  background: var(--dji-canvas-soft);
+  color: var(--dji-ink);
+  font-size: 14px;
   outline: none;
 }
 
-.m-send-btn {
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: none;
-  background: var(--emerald);
-  color: #042f2e;
-  font-weight: 700;
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: transform 0.22s var(--spring), opacity 0.18s;
+.m-chat-composer input:focus {
+  border-color: var(--dji-store-blue);
+  background: var(--dji-canvas);
 }
 
-.m-send-btn:active {
-  transform: scale(0.94);
+.m-send-btn {
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  border: none;
+  background: var(--dji-blue);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
 }
 
 .m-send-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
 
-/* Shared Mobile Cards, Tickets, Diagnosis, Tabbar */
+/* Mobile Shared Cards & DJI 8px Option Grammar */
 .m-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
+.dji-tier-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--dji-tier-orange);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
 .m-pin-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 13px;
-  background: rgba(20, 26, 37, 0.85);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--dji-canvas);
+  border: 1px solid var(--dji-card-border);
+  border-radius: 8px;
   font-size: 13px;
 }
 
 .m-pin-bar input {
   width: 110px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: #080b11;
-  color: #fff;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--dji-card-border);
+  background: var(--dji-canvas-soft);
+  color: var(--dji-ink);
   text-align: center;
 }
 
 .m-title {
-  font-size: 14px;
-  font-weight: 700;
-  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.32px;
+  color: var(--dji-ink);
+  margin-bottom: 2px;
 }
 
 .m-desc {
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--dji-ink-2);
   line-height: 1.5;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .m-empty {
   padding: 20px 14px;
   text-align: center;
-  border-radius: 14px;
-  border: 1px dashed var(--border);
-  color: var(--muted);
+  border-radius: 8px;
+  border: 1px dashed var(--dji-card-border);
+  background: var(--dji-canvas);
+  color: var(--dji-ink-3);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .m-ticket,
 .m-card {
-  padding: 13px;
-  border-radius: 14px;
-  background: rgba(20, 26, 37, 0.84);
-  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--dji-canvas);
+  border: 1px solid var(--dji-card-border);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .m-ticket.pending {
-  border-color: rgba(248, 113, 113, 0.55);
-  background: linear-gradient(180deg, rgba(127, 29, 29, 0.25), rgba(20, 26, 37, 0.88));
+  border: 2px solid var(--dji-error);
 }
 
 .t-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--dji-ink-3);
 }
 
 .t-id {
-  color: #fca5a5;
-  font-weight: 700;
+  color: var(--dji-error);
+  font-weight: 600;
+}
+
+.t-action {
+  font-size: 15px;
+  color: var(--dji-ink);
 }
 
 .t-warn {
-  font-size: 12px;
-  color: #fde68a;
+  font-size: 12.5px;
+  color: var(--dji-error);
   line-height: 1.45;
 }
 
 .t-meta,
 .t-reason {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--dji-ink-2);
 }
 
 .t-btns {
@@ -1530,40 +1561,47 @@ body,
 
 .m-btn {
   flex: 1;
-  padding: 10px;
-  border-radius: 10px;
-  border: none;
-  font-weight: 700;
-  font-size: 13px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 400;
   cursor: pointer;
-  transition: transform 0.22s var(--spring);
-}
-
-.m-btn:active {
-  transform: scale(0.96);
 }
 
 .m-btn.reject {
-  background: rgba(248, 113, 113, 0.18);
-  color: #fca5a5;
-  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: var(--dji-canvas);
+  color: var(--dji-error);
+  border-color: var(--dji-error);
 }
 
 .m-btn.approve {
-  background: var(--emerald);
-  color: #042f2e;
+  background: var(--dji-store-blue);
+  color: #ffffff;
+}
+
+.m-btn.lock {
+  background: var(--dji-badge-orange);
+  color: #ffffff;
 }
 
 .m-btn.full {
   width: 100%;
-  margin-top: 8px;
+  margin-top: 6px;
+}
+
+.m-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .m-err {
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(248, 113, 113, 0.2);
-  color: #fca5a5;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff1f0;
+  border: 1px solid var(--dji-error);
+  color: var(--dji-error);
   font-size: 12px;
 }
 
@@ -1573,62 +1611,80 @@ body,
 }
 
 .m-ok {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--emerald-dim);
-  color: #a7f3d0;
-  font-size: 12px;
+  margin-top: 6px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--dji-blue-tint);
+  color: var(--dji-store-blue);
+  font-size: 12.5px;
 }
 
 .m-upload-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .m-upload-btn,
 .m-sample-btn {
   flex: 1;
+  min-width: 110px;
   text-align: center;
-  padding: 10px 8px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 700;
+  padding: 10px 10px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 400;
   cursor: pointer;
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #bae6fd;
+  background: var(--dji-blue-tint);
+  border: none;
+  color: var(--dji-store-blue);
+}
+
+.m-sample-btn.warn {
+  background: var(--dji-fog);
+  color: var(--dji-tier-orange);
+  border: 1px solid var(--dji-card-border);
 }
 
 .m-preview-box img {
   width: 100%;
-  max-height: 180px;
+  max-height: 190px;
   object-fit: cover;
-  border-radius: 12px;
-  border: 1px solid var(--border);
+  border-radius: 4px;
+  border: 1px solid var(--dji-divider);
 }
 
-.m-detect-tag {
+.m-detect-meta {
   margin-top: 6px;
   font-size: 12px;
-  color: #fde68a;
+  color: var(--dji-ink-3);
+}
+
+.m-loading-box {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--dji-blue-tint);
+  color: var(--dji-store-blue);
+  font-size: 12.5px;
 }
 
 .m-questions {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 6px;
 }
 
 .m-q {
-  padding: 10px;
-  border-radius: 10px;
-  background: rgba(8, 11, 17, 0.72);
-  font-size: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--dji-canvas-soft);
+  border: 1px solid var(--dji-divider);
+  font-size: 13px;
+  color: var(--dji-ink);
 }
 
-.q-chips {
+.q-chips,
+.m-plat-row {
   display: flex;
   gap: 8px;
   margin-top: 8px;
@@ -1636,47 +1692,125 @@ body,
 
 .q-chip {
   flex: 1;
-  padding: 8px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: rgba(20, 26, 37, 0.9);
-  color: var(--text);
-  font-size: 12px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--dji-card-border);
+  background: var(--dji-canvas);
+  color: var(--dji-ink);
+  font-size: 13px;
+  font-weight: 400;
   cursor: pointer;
 }
 
 .q-chip.sel {
-  background: var(--emerald-dim);
-  border-color: var(--emerald);
-  color: #a7f3d0;
-  font-weight: 700;
+  border: 2px solid var(--dji-store-blue);
+  color: var(--dji-store-blue);
+  font-weight: 600;
 }
 
 .m-rx-card {
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  font-size: 12px;
-  line-height: 1.5;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--dji-panel);
+  border: 1px solid var(--dji-card-border);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dji-ink);
+}
+
+.m-rx-card.info {
+  background: var(--dji-canvas-soft);
+  border-color: var(--dji-blue);
+}
+
+.m-rx-card.danger {
+  background: #fff1f0;
+  border-color: var(--dji-error);
 }
 
 .m-rx-card.warn {
-  background: rgba(251, 191, 36, 0.1);
-  border-color: rgba(251, 191, 36, 0.4);
+  background: #fffbe6;
+  border-color: var(--dji-badge-orange);
 }
 
 .rx-title {
-  font-weight: 700;
+  font-weight: 600;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.m-rx-card ul {
-  padding-left: 16px;
+.m-inline-link {
+  background: transparent;
+  border: none;
+  color: var(--dji-store-blue);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: 6px;
+  font-size: 12.5px;
+}
+
+.m-phi-banner {
+  padding: 12px;
+  border-radius: 8px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.m-phi-banner strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.m-phi-banner small {
+  color: var(--dji-ink-2);
+  font-size: 11.5px;
+}
+
+.m-phi-banner.safe {
+  background: var(--dji-blue-tint);
+  color: var(--dji-ink);
+}
+
+.m-phi-banner.locked {
+  background: #fff1f0;
+  border: 1px solid var(--dji-error);
+  color: var(--dji-ink);
+}
+
+.m-phi-banner .ui-chip {
+  background: var(--dji-canvas);
+  color: var(--dji-ink);
+  border: 1px solid var(--dji-card-border);
+}
+
+.m-guard-alert {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #fff1f0;
+  border: 1px solid var(--dji-error);
+  color: var(--dji-error);
+  font-size: 12px;
+}
+
+.m-guard-pass {
+  font-size: 11.5px;
+  color: var(--dji-blue);
+  font-weight: 600;
+}
+
+.m-draft-box {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--dji-canvas-soft);
+  border: 1px solid var(--dji-divider);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dji-ink);
 }
 
 .m-kv-grid {
@@ -1686,245 +1820,118 @@ body,
 }
 
 .m-kv {
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: rgba(8, 11, 17, 0.7);
-  border: 1px solid var(--border);
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--dji-canvas-soft);
+  border: 1px solid var(--dji-divider);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .m-kv span {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--dji-ink-3);
 }
 
+/* Mobile Tabbar — DJI Hairline Top Track */
 .mobile-tabbar {
   display: flex;
-  gap: 4px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: rgba(11, 14, 21, 0.92);
-  backdrop-filter: blur(18px);
+  padding: 0 4px env(safe-area-inset-bottom);
+  border-top: 1px solid var(--dji-divider);
+  background: var(--dji-canvas);
 }
 
 .m-tab {
   flex: 1;
-  padding: 9px 4px;
-  border-radius: 12px;
+  min-height: 46px;
   border: none;
+  border-top: 2px solid transparent;
   background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--dji-ink-2);
+  font-size: 13px;
+  font-weight: 400;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s, color 0.2s, transform 0.22s var(--spring);
-}
-
-.m-tab:active {
-  transform: scale(0.95);
 }
 
 .m-tab.active {
-  background: rgba(255, 255, 255, 0.11);
-  color: #ffffff;
+  color: var(--dji-ink);
+  font-weight: 600;
+  border-top-color: var(--dji-blue);
 }
 
 .m-badge {
   font-style: normal;
   padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--danger);
-  color: #fff;
+  border-radius: 9999px;
+  background: var(--dji-error);
+  color: #ffffff;
   font-size: 10px;
   margin-left: 2px;
 }
 
-/* ---------------- Upgraded Diagnosis, Marketing & /trace Passport ---------------- */
-.m-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.m-upload-row {
-  flex-wrap: wrap;
-}
-
-.m-sample-btn.warn {
-  background: rgba(251, 191, 36, 0.14);
-  border-color: rgba(251, 191, 36, 0.42);
-  color: #fde68a;
-}
-
-.m-detect-meta {
-  margin-top: 6px;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.m-loading-box {
-  padding: 12px;
-  border-radius: 10px;
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  font-size: 12px;
-  color: #bae6fd;
-}
-
-.m-rx-card.danger {
-  background: rgba(127, 29, 29, 0.28);
-  border-color: rgba(248, 113, 113, 0.55);
-}
-
-.m-rx-card.info {
-  background: rgba(56, 189, 248, 0.1);
-  border-color: rgba(56, 189, 248, 0.38);
-}
-
-.m-btn.lock {
-  background: rgba(251, 191, 36, 0.22);
-  border: 1px solid rgba(251, 191, 36, 0.55);
-  color: #fef08a;
-}
-
-.m-inline-link {
-  background: transparent;
-  border: none;
-  color: #fef08a;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-  margin-left: 4px;
-  font-size: 12px;
-}
-
-.m-phi-banner {
-  padding: 10px 12px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12px;
-}
-
-.m-phi-banner strong {
-  display: block;
-  margin-bottom: 2px;
-}
-
-.m-phi-banner small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.m-phi-banner.safe {
-  background: var(--emerald-dim);
-  border: 1px solid rgba(52, 211, 153, 0.38);
-}
-
-.m-phi-banner.locked {
-  background: rgba(127, 29, 29, 0.34);
-  border: 1px solid rgba(248, 113, 113, 0.55);
-}
-
-.m-plat-row {
-  display: flex;
-  gap: 6px;
-}
-
-.m-guard-alert {
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: rgba(127, 29, 29, 0.35);
-  border: 1px solid rgba(248, 113, 113, 0.55);
-  color: #fecaca;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.m-guard-pass {
-  font-size: 11px;
-  color: var(--emerald);
-  font-weight: 600;
-}
-
-.m-draft-box {
-  padding: 11px 12px;
-  border-radius: 12px;
-  background: rgba(8, 11, 17, 0.85);
-  border: 1px solid var(--border);
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--text);
-}
-
-/* ---------------- Consumer Traceability Passport (/trace) ---------------- */
-.trace-page {
+/* ==========================================================================
+   CONSUMER TRACEABILITY PASSPORT (/trace) — Pure DJI Catalog & Spec Aesthetic
+   ========================================================================== */
+.trace-page.dji-light {
   width: 100%;
   height: 100%;
   overflow-y: auto;
-  background: radial-gradient(circle at top center, #111c29 0%, #070a10 70%);
-  padding: 20px 14px 40px;
-}
-
-.trace-shell {
-  max-width: 780px;
-  margin: 0 auto;
+  background: var(--dji-canvas);
+  color: var(--dji-ink);
+  font-family: var(--font-dji);
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
-.trace-header {
+.trace-announce {
+  background: var(--dji-announce);
+  border-bottom: 1px solid var(--dji-hairline);
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dji-ink-2);
+}
+
+.trace-navbar {
+  background: var(--dji-canvas);
+  border-bottom: 1px solid var(--dji-divider);
+  height: 60px;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+}
+
+.trace-nav-inner {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 18px;
-  border-radius: 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
 }
 
-.trace-badge-row {
+.trace-brand {
   display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
 }
 
-.trace-pill {
-  font-size: 11px;
+.trace-logo {
+  font-size: 18px;
   font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
+  letter-spacing: -0.4px;
+  color: var(--dji-ink);
 }
 
-.trace-pill.verified {
-  background: var(--emerald-dim);
-  color: var(--emerald);
-}
-
-.trace-pill.batch {
-  background: rgba(56, 189, 248, 0.16);
-  color: #bae6fd;
-}
-
-.trace-title {
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.trace-sub {
-  margin-top: 4px;
-  font-size: 12.5px;
-  color: var(--muted);
+.trace-care-tag {
+  background: var(--dji-store-blue);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 .trace-nav {
@@ -1932,105 +1939,187 @@ body,
   gap: 8px;
 }
 
+.dji-outline-pill,
+.dji-blue-pill {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dji-outline-pill {
+  border: 1px solid var(--dji-ink);
+  background: transparent;
+  color: var(--dji-ink);
+}
+
+.dji-outline-pill.sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.dji-blue-pill {
+  border: none;
+  background: var(--dji-blue);
+  color: #ffffff;
+}
+
+.trace-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.trace-title-band {
+  text-align: center;
+  padding: 12px 0;
+}
+
+.trace-title {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.96px;
+  color: var(--dji-ink);
+  margin-top: 4px;
+}
+
+.trace-sub {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--dji-ink-2);
+}
+
 .trace-hero {
   display: flex;
-  gap: 14px;
+  gap: 18px;
   align-items: center;
-  padding: 16px 18px;
-  border-radius: 16px;
+  padding: 20px 24px;
+  border-radius: 8px;
 }
 
 .trace-hero.safe {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: var(--dji-canvas-soft);
+  border: 1px solid var(--dji-divider);
 }
 
 .trace-hero.locked {
-  background: rgba(127, 29, 29, 0.34);
-  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: #fff1f0;
+  border: 1px solid var(--dji-error);
 }
 
-.hero-icon {
-  font-size: 28px;
+.hero-status-code {
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
   flex-shrink: 0;
 }
 
+.trace-hero.safe .hero-status-code {
+  background: var(--dji-blue);
+  color: #ffffff;
+}
+
+.trace-hero.locked .hero-status-code {
+  background: var(--dji-error);
+  color: #ffffff;
+}
+
 .hero-content h2 {
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.36px;
   margin-bottom: 4px;
 }
 
 .hero-content p {
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--dji-ink-2);
 }
 
-.trace-grid {
+.trace-spec-band {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  border-top: 1px solid var(--dji-divider);
+  border-bottom: 1px solid var(--dji-divider);
 }
 
-.trace-card {
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.trace-spec-col {
+  padding: 20px 16px;
+  border-right: 1px solid var(--dji-hairline);
 }
 
-.trace-card .tk {
-  font-size: 11px;
-  color: var(--muted);
+.trace-spec-col:last-child {
+  border-right: none;
 }
 
-.trace-card .tv {
-  font-size: 15px;
-  color: #fff;
+.spec-val {
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: -0.96px;
+  color: var(--dji-ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.trace-card .ts {
-  font-size: 11px;
-  color: var(--cyan);
+.spec-unit {
+  font-size: 16px;
+  color: var(--dji-ink-2);
+}
+
+.spec-cap {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--dji-steel);
 }
 
 .trace-weather {
-  padding: 11px 14px;
-  border-radius: 12px;
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  font-size: 12.5px;
-  color: #bae6fd;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--dji-panel);
+  font-size: 13px;
+  color: var(--dji-ink-2);
 }
 
 .trace-feed {
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  padding: 24px;
+  background: var(--dji-canvas-soft);
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
 .trace-sec-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-end;
 }
 
 .trace-sec-head h3 {
-  font-size: 14px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
 }
 
 .trace-post {
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(8, 11, 17, 0.72);
-  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--dji-canvas);
+  border: 1px solid var(--dji-divider);
 }
 
 .tp-head {
@@ -2038,40 +2127,56 @@ body,
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .tp-plat {
-  font-weight: 700;
-  color: var(--cyan);
+  font-weight: 600;
+  color: var(--dji-blue);
 }
 
 .tp-mode {
   padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 10.5px;
+  border-radius: 4px;
+  font-size: 11px;
   font-weight: 600;
 }
 
 .tp-mode.preorder {
-  background: rgba(251, 191, 36, 0.16);
-  color: #fde68a;
+  background: #fff7e6;
+  color: var(--dji-tier-orange);
 }
 
 .tp-mode.spot {
-  background: var(--emerald-dim);
-  color: var(--emerald);
+  background: var(--dji-blue-tint);
+  color: var(--dji-store-blue);
 }
 
 .tp-time {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--dji-ink-3);
 }
 
 .tp-body {
   white-space: pre-wrap;
   font-family: inherit;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--dji-ink-2);
+}
+
+.trace-footer {
+  background: var(--dji-footer);
+  color: var(--dji-footer-link);
+  padding: 24px 20px;
+  font-size: 12px;
+}
+
+.trace-footer-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }

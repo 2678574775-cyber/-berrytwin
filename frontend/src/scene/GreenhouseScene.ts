@@ -511,13 +511,13 @@ export class GreenhouseScene {
     if (!this.labelsVisible) return;
 
     this.hubLabelEl.innerHTML = `
-      <div class="b-title">📡 中央气象站 (${snap.telemetry_source === "hardware" ? "真机" : "仿真"})</div>
-      <div class="b-val">${snap.sensors.temperature.toFixed(1)}°C · ${snap.sensors.humidity.toFixed(0)}%RH · VPD ${snap.agronomy.vpd_kpa.toFixed(2)}kPa (${snap.agronomy.vpd_status})</div>
+      <div class="b-title">STATION 01 · ${snap.telemetry_source === "hardware" ? "LIVE IOT" : "SIM"}</div>
+      <div class="b-val">${snap.sensors.temperature.toFixed(1)}°C / ${snap.sensors.humidity.toFixed(0)}%RH / VPD ${snap.agronomy.vpd_kpa.toFixed(2)} kPa (${snap.agronomy.vpd_status})</div>
     `;
 
     this.soilLabelEl.innerHTML = `
-      <div class="b-title">🌱 2号槽基质探针</div>
-      <div class="b-val">含水量 ${snap.sensors.soil_moisture.toFixed(1)}%</div>
+      <div class="b-title">SUBSTRATE 02</div>
+      <div class="b-val">含水 ${snap.sensors.soil_moisture.toFixed(1)}%</div>
     `;
 
     const ventPending = snap.approvals.some(
@@ -526,13 +526,13 @@ export class GreenhouseScene {
     const anyPending = snap.approvals.find((a) => a.status === "PENDING");
     if (ventPending) {
       this.ventLabelEl.className = "css3d-badge vent alert";
-      this.ventLabelEl.innerHTML = `🚨 顶窗操作被护栏拦截 · 待手机审批`;
+      this.ventLabelEl.innerHTML = `GUARDRAIL BLOCK · 顶窗待人工审批`;
     } else if (anyPending) {
       this.ventLabelEl.className = "css3d-badge vent alert";
-      this.ventLabelEl.innerHTML = `🚨 ${anyPending.device_label}待人工确认 (${anyPending.approval_id})`;
+      this.ventLabelEl.innerHTML = `PENDING ${anyPending.approval_id} · ${anyPending.device_label}`;
     } else {
       this.ventLabelEl.className = `css3d-badge vent ${snap.devices.roof_vent === "OPEN" ? "open" : ""}`;
-      this.ventLabelEl.innerHTML = `🪟 屋脊天窗：${snap.devices.roof_vent === "OPEN" ? "开启 38°" : "闭合防风"}`;
+      this.ventLabelEl.innerHTML = `ROOF VENT · ${snap.devices.roof_vent === "OPEN" ? "开启 38°" : "闭合防风"}`;
     }
   }
 

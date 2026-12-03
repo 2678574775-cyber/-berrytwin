@@ -22,25 +22,33 @@ export class TraceView {
     const isLocked = Boolean(lock && lock.active);
 
     this.root.innerHTML = `
-      <div class="trace-page">
-        <div class="trace-shell">
-          <header class="trace-header">
-            <div>
-              <div class="trace-badge-row">
-                <span class="trace-pill verified">✓ 华为云 AgentArts 可信存证</span>
-                <span class="trace-pill batch">批次 ${t.batch_id}</span>
-              </div>
-              <h1 class="trace-title">🍓 莓智控 · 精品草莓生长溯源护照</h1>
-              <p class="trace-sub">${t.greenhouse_name} · ${t.growth_stage} · 更新于 ${t.updated_at}</p>
+      <div class="trace-page dji-light">
+        <div class="trace-announce">
+          <span>BERRYTWIN QUALITY PASSPORT · 批次 ${t.batch_id} 实时数字化溯源存证中</span>
+        </div>
+
+        <header class="trace-navbar">
+          <div class="trace-nav-inner">
+            <div class="trace-brand">
+              <span class="trace-logo">BERRYTWIN</span>
+              <span class="trace-care-tag">TRACE</span>
             </div>
             <div class="trace-nav">
-              <a class="ui-pill-btn" href="/">3D 数字孪生</a>
-              <a class="ui-pill-btn link" href="/mobile">农技/运营端</a>
+              <a class="dji-outline-pill" href="/">3D 数字孪生</a>
+              <a class="dji-blue-pill" href="/mobile">农技与运营端</a>
             </div>
-          </header>
+          </div>
+        </header>
+
+        <main class="trace-shell">
+          <section class="trace-title-band">
+            <div class="dji-tier-eyebrow">FLAGSHIP GREENHOUSE · ${t.batch_id}</div>
+            <h1 class="trace-title">莓智控 · 精品草莓可信生长溯源护照</h1>
+            <p class="trace-sub">${t.greenhouse_name} · ${t.growth_stage} · 更新于 ${t.updated_at}</p>
+          </section>
 
           <section class="trace-hero ${isLocked ? "locked" : "safe"}">
-            <div class="hero-icon">${isLocked ? "🛡️" : "✅"}</div>
+            <div class="hero-status-code">${isLocked ? "LOCKED" : "VERIFIED"}</div>
             <div class="hero-content">
               ${
                 isLocked && lock
@@ -56,43 +64,42 @@ export class TraceView {
             </div>
           </section>
 
-          <section class="trace-grid">
-            <div class="trace-card">
-              <span class="tk">日累积光量子（糖度核心）</span>
-              <strong class="tv">${t.agronomy.dli_mol.toFixed(1)} / ${t.agronomy.dli_target_mol} mol</strong>
-              <small class="ts">今日光合达标率 ${t.agronomy.dli_progress_pct.toFixed(0)}%</small>
+          <section class="trace-spec-band">
+            <div class="trace-spec-col">
+              <div class="spec-val">${t.agronomy.dli_mol.toFixed(1)}<span class="spec-unit"> mol</span></div>
+              <div class="spec-cap">日累积光量子（目标 ${t.agronomy.dli_target_mol} · 达标 ${t.agronomy.dli_progress_pct.toFixed(0)}%）</div>
             </div>
-            <div class="trace-card">
-              <span class="tk">蒸腾压差 VPD / 露点余量</span>
-              <strong class="tv">${t.agronomy.vpd_kpa.toFixed(2)} kPa (${t.agronomy.vpd_status})</strong>
-              <small class="ts">结露防病：${t.agronomy.condensation_risk}（+${t.agronomy.dew_margin_c.toFixed(1)}°C）</small>
+            <div class="trace-spec-col">
+              <div class="spec-val">${t.agronomy.vpd_kpa.toFixed(2)}<span class="spec-unit"> kPa</span></div>
+              <div class="spec-cap">蒸腾压差 VPD（${t.agronomy.vpd_status} · 结露 ${t.agronomy.condensation_risk}）</div>
             </div>
-            <div class="trace-card">
-              <span class="tk">棚内温湿度微气候</span>
-              <strong class="tv">${t.sensors.temperature.toFixed(1)}°C · ${t.sensors.humidity.toFixed(0)}%RH</strong>
-              <small class="ts">高架椰糠基质含水 ${t.sensors.soil_moisture.toFixed(1)}%</small>
+            <div class="trace-spec-col">
+              <div class="spec-val">${t.sensors.temperature.toFixed(1)}°C / ${t.sensors.humidity.toFixed(0)}%</div>
+              <div class="spec-cap">棚内温湿度微气候 · 基质含水 ${t.sensors.soil_moisture.toFixed(1)}%</div>
             </div>
-            <div class="trace-card">
-              <span class="tk">基质水肥 EC / pH</span>
-              <strong class="tv">${t.agronomy.ec_ms.toFixed(2)} mS/cm · pH ${t.agronomy.ph.toFixed(1)}</strong>
-              <small class="ts">物理护栏已审核高风险指令 ${t.guardrail_blocks_count} 次</small>
+            <div class="trace-spec-col">
+              <div class="spec-val">${t.agronomy.ec_ms.toFixed(2)} / ${t.agronomy.ph.toFixed(1)}</div>
+              <div class="spec-cap">基质水肥 EC/pH · 物理护栏审核 ${t.guardrail_blocks_count} 次</div>
             </div>
           </section>
 
           ${
             t.real_weather
-              ? `<section class="trace-weather">🌦️ 产区气象实况存证：${t.real_weather.summary}</section>`
+              ? `<section class="trace-weather">METEOROLOGY · 产区气象实况存证：${t.real_weather.summary}</section>`
               : ""
           }
 
           <section class="trace-feed">
             <div class="trace-sec-head">
-              <h3>📣 农场合规运营与透明动态墙（${t.published_posts.length}）</h3>
-              <button class="ui-chip" id="trace-refresh">↻ 刷新数据</button>
+              <div>
+                <div class="dji-tier-eyebrow">TRANSPARENCY LOG</div>
+                <h3>农场合规运营与透明动态墙（${t.published_posts.length}）</h3>
+              </div>
+              <button class="dji-outline-pill sm" id="trace-refresh">刷新数据</button>
             </div>
             ${
               t.published_posts.length === 0
-                ? `<div class="m-empty">暂无已公开的产销动态。可在「手机端 → 📣 运营」生成并合规发布小红书/抖音/溯源卡片后在此实时展示。</div>`
+                ? `<div class="m-empty">暂无已公开的产销动态。可在「手机端 → 运营」生成并发布文案后在此实时展示。</div>`
                 : t.published_posts
                     .map(
                       (p) => `
@@ -109,7 +116,14 @@ export class TraceView {
                     .join("")
             }
           </section>
-        </div>
+        </main>
+
+        <footer class="trace-footer">
+          <div class="trace-footer-inner">
+            <span>BERRYTWIN · HUAWEI CLOUD AGENTARTS</span>
+            <span>物理安全护栏与农残间隔期双闭环存证系统</span>
+          </div>
+        </footer>
       </div>
     `;
 
